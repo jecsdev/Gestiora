@@ -614,6 +614,7 @@
     <string name="weight_input_range">Enter a value equivalent to 0–400 kg.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_data_and_privacy">Data and privacy</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_local_storage">Gestiora stores your pregnancy records on this device.</string>
     <string name="settings_restore_onboarding">To restore your records on another device, select “Import encrypted backup” during initial setup.</string>
     <string name="settings_premium_title">Gestiora Premium</string>

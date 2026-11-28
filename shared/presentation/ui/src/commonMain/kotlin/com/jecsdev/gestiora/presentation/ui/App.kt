@@ -53,6 +53,7 @@ fun App(
     clinicalAttachment: ClinicalAttachmentContent? = null,
     prenatalReport: PrenatalReportControls? = null,
     pregnancyJournal: PregnancyJournalControls? = null,
+    privacyPolicyContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val application = applicationGraph ?: retain { RetainedAppGraph(CoreDependencyInjection.modules + platformModules) }.application
     KoinIsolatedContext(context = application) {
@@ -68,7 +69,10 @@ fun App(
             UiCopyProvider {
                 MotionPreferences {
                     ThemeRoot(koinInject()) { preferences ->
-                        ProfileRoot(koinInject(), preferences, backupControls, prenatalHistoryPreview || premiumActive)
+                        ProfileRoot(
+                            koinInject(), preferences, backupControls,
+                            prenatalHistoryPreview || premiumActive, privacyPolicyContent,
+                        )
                     }
                 }
             }
@@ -82,6 +86,7 @@ private fun ProfileRoot(
     preferences: @Composable () -> Unit,
     backup: BackupControls?,
     prenatalHistoryPreview: Boolean,
+    privacyPolicyContent: (@Composable (Modifier) -> Unit)?,
 ) {
     val ui = LocalUiCopy.current
     var loadAttempt by retain { mutableIntStateOf(0) }
@@ -147,7 +152,7 @@ private fun ProfileRoot(
         is ProfileLoad.Ready -> {
             NavigationShell(current.profile, viewModel, destination, onDestinationChange = { destination = it },
                 onEdit = { editing = true }, preferences = preferences, exportBackup = backup?.exportAction,
-                prenatalHistoryPreview = prenatalHistoryPreview)
+                prenatalHistoryPreview = prenatalHistoryPreview, privacyPolicyContent = privacyPolicyContent)
             if (editing) {
                 RecordFormSheet(busy = saving, onDismissRequest = { requestEditCancel = true }) {
                     OnboardingScreen(

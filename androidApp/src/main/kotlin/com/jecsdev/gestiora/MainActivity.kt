@@ -80,7 +80,9 @@ class MainActivity : ComponentActivity() {
             ), nativeAd = rememberNativeAdContent(this), prenatalHistoryPreview = premiumFeaturePreview,
                 clinicalAttachment = rememberClinicalAttachments(app, allowImport = premiumFeaturePreview),
                 prenatalReport = rememberPrenatalReport(app),
-                pregnancyJournal = journal)
+                pregnancyJournal = journal,
+                privacyPolicyContent = { AndroidPrivacyPolicy(it) },
+            )
         }
     }
 }
