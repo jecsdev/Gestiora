@@ -26,6 +26,7 @@ kotlin {
             implementation(project(":shared:core:ui"))
             implementation(project(":shared:core:di"))
             implementation(project(":shared:domain:models"))
+            api(project(":shared:domain:repository"))
             implementation(project(":shared:presentation:viewmodels"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

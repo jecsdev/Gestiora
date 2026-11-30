@@ -37,6 +37,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onPremium: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
+    onPrivacyPolicy: (() -> Unit)? = null,
 ) {
     val ui = LocalUiCopy.current
     Column(
@@ -50,6 +51,11 @@ internal fun SettingsScreen(
         EditorialSection(ui.s(Res.string.settings_data_and_privacy)) {
             EditorialRecordCard {
                 Text(ui.s(Res.string.settings_local_storage), style = MaterialTheme.typography.bodyMedium)
+                if (onPrivacyPolicy != null) {
+                    TextButton(onClick = onPrivacyPolicy) {
+                        Text(ui.s(Res.string.settings_privacy_policy))
+                    }
+                }
                 if (exportBackup != null) {
                     exportBackup()
                     Text(ui.s(Res.string.settings_restore_onboarding), style = MaterialTheme.typography.bodySmall,

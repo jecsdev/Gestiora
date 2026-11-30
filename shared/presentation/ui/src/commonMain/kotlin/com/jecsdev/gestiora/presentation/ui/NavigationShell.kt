@@ -62,8 +62,13 @@ internal enum class AppDestination(val label: StringResource) {
 
 private enum class DetailRoute {
     Settings, Premium, Plans, PlansFromRecords, History, HistoryFromRecords,
-    Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal,
+    Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal, PrivacyPolicy,
 }
+
+private val protectedPremiumRoutes = setOf(
+    DetailRoute.History, DetailRoute.HistoryFromRecords, DetailRoute.Report,
+    DetailRoute.HistoryReport, DetailRoute.HistoryReportFromRecords, DetailRoute.Statistics, DetailRoute.Journal,
+)
 
 private val premiumAnimatedRoutes = setOf(
     DetailRoute.History, DetailRoute.HistoryFromRecords, DetailRoute.Report,
@@ -112,7 +117,7 @@ internal fun NavigationShell(
             DetailRoute.Plans, DetailRoute.History, DetailRoute.Statistics, DetailRoute.Report, DetailRoute.Journal -> DetailRoute.Premium
             DetailRoute.HistoryReport -> DetailRoute.History
             DetailRoute.HistoryReportFromRecords -> DetailRoute.HistoryFromRecords
-            DetailRoute.Premium -> DetailRoute.Settings
+            DetailRoute.Premium, DetailRoute.PrivacyPolicy -> DetailRoute.Settings
             DetailRoute.Settings, DetailRoute.PlansFromRecords, DetailRoute.HistoryFromRecords, null -> null
         }
     }
@@ -153,11 +158,24 @@ internal fun NavigationShell(
                 val entrance = if (screen in premiumAnimatedRoutes) Modifier else Modifier.screenEntrance(12.dp)
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).then(entrance)) {
                     AppointmentBackHandler(enabled = screen != null, onBack = ::closeDetail)
+                    val hasAccess = LocalPremiumBilling.current?.hasAccess
+                    if (screen in protectedPremiumRoutes && (!prenatalHistoryPreview || hasAccess?.invoke() == false)) {
+                        ScreenBackButton(::closeDetail)
+                        return@Box
+                    }
                     when (screen) {
                         DetailRoute.Settings -> SettingsScreen(
                             preferences, exportBackup, onBack = ::closeDetail,
                             onPremium = { detailRoute = DetailRoute.Premium }, scrollState = settingsScroll,
+                            onPrivacyPolicy = { detailRoute = DetailRoute.PrivacyPolicy },
                         )
+                        DetailRoute.PrivacyPolicy -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
+                                ScreenBackButton(::closeDetail)
+                                EditorialHeader(ui.s(Res.string.settings_privacy_policy), compact = true)
+                            }
+                            PrivacyPolicy(Modifier.fillMaxWidth().weight(1f))
+                        }
                         DetailRoute.Premium -> PremiumScreen(
                             onBack = ::closeDetail, onPlans = { detailRoute = DetailRoute.Plans },
                             scrollState = premiumScroll,

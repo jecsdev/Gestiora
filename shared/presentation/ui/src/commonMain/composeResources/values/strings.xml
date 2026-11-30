@@ -614,6 +614,9 @@
     <string name="weight_input_range">Enter a value equivalent to 0–400 kg.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_data_and_privacy">Data and privacy</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_url">https://gestiora.jecsdev.com/en/privacy/</string>
+    <string name="privacy_policy_load_error">Could not open the privacy policy. Check your connection and try again.</string>
     <string name="settings_local_storage">Gestiora stores your pregnancy records on this device.</string>
     <string name="settings_restore_onboarding">To restore your records on another device, select “Import encrypted backup” during initial setup.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
@@ -712,4 +715,27 @@
     <string name="local_medication_alert">Medication reminder</string>
     <string name="local_personal_alert">Personal reminder</string>
     <string name="notifications_queue_limit_ios">Gestiora schedules the next 64 alerts on iOS. Open the app again after some are delivered to schedule more.</string>
+    <string name="billing_unavailable">Billing is unavailable on this device or no plans are available.</string>
+    <string name="billing_error">Could not connect to Google Play Billing. Try again.</string>
+    <string name="billing_auto_renew">Renews automatically</string>
+    <string name="billing_no_renew">Does not renew automatically</string>
+    <string name="billing_buying">Opening Google Play…</string>
+    <string name="billing_restoring">Checking purchases…</string>
+    <string name="billing_pending">Payment pending in Google Play.</string>
+    <string name="billing_cancelled">Purchase cancelled.</string>
+    <string name="billing_verification_unavailable">Purchase verification is currently unavailable.</string>
+    <string name="billing_rejected">The purchase could not be verified.</string>
+    <string name="billing_active">Premium is active.</string>
+    <string name="billing_nothing_to_restore">No eligible purchase to restore.</string>
+    <string name="billing_continue">Continue in Google Play</string>
+    <string name="billing_restore">Restore purchases</string>
+    <string name="billing_manage">Manage subscription</string>
+    <string name="billing_savings_amount">%1$s.%2$s %3$s</string>
+    <string name="billing_intro_phase">Introductory price %1$s per %2$s (%3$s billing periods)</string>
+    <string name="billing_day">day</string>
+    <string name="billing_days">%1$s days</string>
+    <string name="billing_week">week</string>
+    <string name="billing_weeks">%1$s weeks</string>
+    <string name="billing_year">year</string>
+    <string name="billing_years">%1$s years</string>
 </resources>

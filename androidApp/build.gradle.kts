@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.foundation)
     implementation(libs.bouncycastle.provider)
+    implementation(libs.google.play.billing)
     testImplementation(libs.junit)
 
     implementation(libs.androidx.activity.compose)
@@ -40,7 +41,7 @@ android {
         applicationId = "com.jecsdev.gestiora"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0"
     }
     packaging {

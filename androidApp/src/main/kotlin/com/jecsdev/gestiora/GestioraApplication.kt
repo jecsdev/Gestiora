@@ -1,6 +1,11 @@
 package com.jecsdev.gestiora
 
 import android.app.Application
+import com.jecsdev.gestiora.billing.PlayPremiumBilling
+import com.jecsdev.gestiora.domain.repository.BillingRepository
+import com.jecsdev.gestiora.domain.repository.PremiumRepository
+import com.jecsdev.gestiora.domain.repository.PurchaseVerification
+import com.jecsdev.gestiora.domain.repository.UnavailablePurchaseVerification
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.getValue
@@ -28,6 +33,10 @@ class GestioraApplication : Application() {
         koinApplication {
             modules(CoreDependencyInjection.modules + module {
                 single<Context> { this@GestioraApplication }
+                single<PurchaseVerification> { UnavailablePurchaseVerification }
+                single { PlayPremiumBilling(get(), get(), premiumFeaturePreview) }
+                single<BillingRepository> { get<PlayPremiumBilling>() }
+                single<PremiumRepository> { get<PlayPremiumBilling>() }
                 single {
                     val storage = get<ProtectedClinicalStorage>()
                     ProtectedPregnancyJournal(

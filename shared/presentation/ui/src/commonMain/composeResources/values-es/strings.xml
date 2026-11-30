@@ -614,6 +614,9 @@
     <string name="weight_input_range">Introduce un valor equivalente a 0–400 kg.</string>
     <string name="settings_title">Ajustes</string>
     <string name="settings_data_and_privacy">Datos y privacidad</string>
+    <string name="settings_privacy_policy">Política de privacidad</string>
+    <string name="privacy_policy_url">https://gestiora.jecsdev.com/privacy/</string>
+    <string name="privacy_policy_load_error">No se pudo abrir la política de privacidad. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="settings_local_storage">Gestiora guarda tus registros del embarazo en este dispositivo.</string>
     <string name="settings_restore_onboarding">Para recuperar tus registros en otro dispositivo, elige «Importar copia cifrada» durante la configuración inicial.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
@@ -712,4 +715,27 @@
     <string name="local_medication_alert">Recordatorio de medicamento</string>
     <string name="local_personal_alert">Recordatorio personal</string>
     <string name="notifications_queue_limit_ios">Gestiora programa las próximas 64 alertas en iOS. Vuelve a abrir la app después de recibir algunas para programar más.</string>
+    <string name="billing_unavailable">La facturación no está disponible en este dispositivo o no hay planes disponibles.</string>
+    <string name="billing_error">No se pudo conectar con Google Play Billing. Inténtalo de nuevo.</string>
+    <string name="billing_auto_renew">Se renueva automáticamente</string>
+    <string name="billing_no_renew">Sin renovación automática</string>
+    <string name="billing_buying">Abriendo Google Play…</string>
+    <string name="billing_restoring">Consultando compras…</string>
+    <string name="billing_pending">Pago pendiente en Google Play.</string>
+    <string name="billing_cancelled">Compra cancelada.</string>
+    <string name="billing_verification_unavailable">La verificación de compras no está disponible por ahora.</string>
+    <string name="billing_rejected">No se pudo verificar la compra.</string>
+    <string name="billing_active">Premium está activo.</string>
+    <string name="billing_nothing_to_restore">No hay compras elegibles para restaurar.</string>
+    <string name="billing_continue">Continuar en Google Play</string>
+    <string name="billing_restore">Restaurar compras</string>
+    <string name="billing_manage">Administrar suscripción</string>
+    <string name="billing_savings_amount">%1$s,%2$s %3$s</string>
+    <string name="billing_intro_phase">Precio inicial %1$s por %2$s (%3$s períodos de facturación)</string>
+    <string name="billing_day">día</string>
+    <string name="billing_days">%1$s días</string>
+    <string name="billing_week">semana</string>
+    <string name="billing_weeks">%1$s semanas</string>
+    <string name="billing_year">año</string>
+    <string name="billing_years">%1$s años</string>
 </resources>

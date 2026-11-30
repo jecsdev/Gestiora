@@ -56,8 +56,8 @@ import java.nio.ByteBuffer
 import java.io.ByteArrayInputStream
 
 @Composable
-internal fun rememberClinicalAttachments(app: GestioraApplication, allowImport: Boolean): ClinicalAttachmentContent {
-    val flow = retain { AttachmentFlow(app) }
+internal fun rememberClinicalAttachments(app: GestioraApplication, allowImport: Boolean, hasAccess: () -> Boolean): ClinicalAttachmentContent {
+    val flow = retain { AttachmentFlow(app, hasAccess) }
     // Register once above the navigation and the shared RAM-only saveable-state boundary.
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), flow::importFile)
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), flow::exportFile)
@@ -293,7 +293,7 @@ private fun AttachmentImageDialog(name: String, load: suspend () -> Bitmap, onCl
 
 private class AttachmentResult(val message: Int?)
 
-private class AttachmentFlow(private val app: GestioraApplication) : RetainObserver {
+private class AttachmentFlow(private val app: GestioraApplication, private val hasAccess: () -> Boolean) : RetainObserver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val storage get() = app.graph.koin.get<ProtectedClinicalStorage>()
     private val resolver get() = app.contentResolver
@@ -324,7 +324,7 @@ private class AttachmentFlow(private val app: GestioraApplication) : RetainObser
     }
 
     fun choose(target: AttachmentTarget, action: AttachmentAction, launch: () -> Unit) {
-        if (active != null) return
+        if (active != null || (action == AttachmentAction.Import && !hasAccess())) return
         active = target
         awaiting = action
         try {
@@ -336,6 +336,7 @@ private class AttachmentFlow(private val app: GestioraApplication) : RetainObser
     }
 
     fun importFile(uri: Uri?) = receive(uri, AttachmentAction.Import) { target, source ->
+        check(hasAccess())
         val name = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }.orEmpty().take(ClinicalAttachment.MAX_NAME)
@@ -352,6 +353,7 @@ private class AttachmentFlow(private val app: GestioraApplication) : RetainObser
                     throw IllegalArgumentException("Image cannot be decoded", failure)
                 }
             }
+            check(hasAccess())
             storage.writeAttachment(target.collection, target.id, attachment, target.imageSlot)
         } finally {
             bytes.fill(0)
