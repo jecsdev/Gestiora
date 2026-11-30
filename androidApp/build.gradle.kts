@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.foundation)
     implementation(libs.bouncycastle.provider)
+    implementation(libs.google.play.billing)
     testImplementation(libs.junit)
 
     implementation(libs.androidx.activity.compose)

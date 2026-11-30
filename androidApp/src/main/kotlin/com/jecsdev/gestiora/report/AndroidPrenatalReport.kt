@@ -31,8 +31,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.sqrt
 
 @Composable
-internal fun rememberPrenatalReport(app: GestioraApplication): PrenatalReportControls {
-    val export = retain { ReportExport(app) }
+internal fun rememberPrenatalReport(app: GestioraApplication, hasAccess: () -> Boolean): PrenatalReportControls {
+    val export = retain { ReportExport(app, hasAccess) }
     // Register above the shared UI's RAM-only saveable-state boundary.
     val createDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
@@ -44,6 +44,7 @@ internal fun rememberPrenatalReport(app: GestioraApplication): PrenatalReportCon
         attachments = export::attachments,
         preview = { document ->
             withContext(Dispatchers.IO) {
+                check(hasAccess())
                 val maxSide = imageDecodeLimit(document, maxSide = 640, pixelBudget = 8_000_000)
                 previewPrenatalReport(document) { export.loadImage(it, maxSide) }
             }
@@ -51,7 +52,7 @@ internal fun rememberPrenatalReport(app: GestioraApplication): PrenatalReportCon
     )
 }
 
-private class ReportExport(private val app: GestioraApplication) : RetainObserver {
+private class ReportExport(private val app: GestioraApplication, private val hasAccess: () -> Boolean) : RetainObserver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val storage get() = app.graph.koin.get<ProtectedClinicalStorage>()
     private var pending: PrenatalReportDocument? = null
@@ -60,6 +61,7 @@ private class ReportExport(private val app: GestioraApplication) : RetainObserve
 
     suspend fun attachments(kind: ClinicalAttachmentKind, id: String, includeImages: Boolean): List<PrenatalReportAttachment> =
         withContext(Dispatchers.IO) {
+            check(hasAccess())
             val collection = kind.collection()
             val slots = if (includeImages) storage.imageSlots(collection, id) else emptyList()
             (listOf(null) + slots).mapNotNull { slot ->
@@ -74,6 +76,7 @@ private class ReportExport(private val app: GestioraApplication) : RetainObserve
         }
 
     suspend fun loadImage(image: PrenatalReportAttachment, maxSide: Int): Bitmap {
+        check(hasAccess())
         val attachment = checkNotNull(storage.readAttachment(image.kind.collection(), image.recordId, image.imageSlot))
         return try {
             check(attachment.name == image.name && attachment.mimeType.startsWith("image/"))
@@ -84,7 +87,7 @@ private class ReportExport(private val app: GestioraApplication) : RetainObserve
     }
 
     fun choose(document: PrenatalReportDocument, launch: (String) -> Unit) {
-        if (status == PrenatalReportExport.Saving) return
+        if (!hasAccess() || status == PrenatalReportExport.Saving) return
         pending = document
         status = PrenatalReportExport.Saving
         try {
@@ -106,6 +109,7 @@ private class ReportExport(private val app: GestioraApplication) : RetainObserve
             status = withContext(Dispatchers.IO) {
                 val resolver = app.contentResolver
                 try {
+                    check(hasAccess())
                     checkNotNull(resolver.openOutputStream(destination, "wt")).use { output ->
                         val maxSide = imageDecodeLimit(document, maxSide = 1600, pixelBudget = 24_000_000)
                         writePrenatalPdf(document, output) { loadImage(it, maxSide) }

@@ -65,6 +65,11 @@ private enum class DetailRoute {
     Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal, PrivacyPolicy,
 }
 
+private val protectedPremiumRoutes = setOf(
+    DetailRoute.History, DetailRoute.HistoryFromRecords, DetailRoute.Report,
+    DetailRoute.HistoryReport, DetailRoute.HistoryReportFromRecords, DetailRoute.Statistics, DetailRoute.Journal,
+)
+
 private val premiumAnimatedRoutes = setOf(
     DetailRoute.History, DetailRoute.HistoryFromRecords, DetailRoute.Report,
     DetailRoute.HistoryReport, DetailRoute.HistoryReportFromRecords, DetailRoute.Journal,
@@ -153,6 +158,11 @@ internal fun NavigationShell(
                 val entrance = if (screen in premiumAnimatedRoutes) Modifier else Modifier.screenEntrance(12.dp)
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).then(entrance)) {
                     AppointmentBackHandler(enabled = screen != null, onBack = ::closeDetail)
+                    val hasAccess = LocalPremiumBilling.current?.hasAccess
+                    if (screen in protectedPremiumRoutes && (!prenatalHistoryPreview || hasAccess?.invoke() == false)) {
+                        ScreenBackButton(::closeDetail)
+                        return@Box
+                    }
                     when (screen) {
                         DetailRoute.Settings -> SettingsScreen(
                             preferences, exportBackup, onBack = ::closeDetail,

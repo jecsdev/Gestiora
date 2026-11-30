@@ -27,7 +27,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import com.jecsdev.gestiora.domain.repository.BillingAvailability
+import com.jecsdev.gestiora.domain.repository.BillingState
+import com.jecsdev.gestiora.domain.repository.PurchaseState
+import com.jecsdev.gestiora.domain.repository.SubscriptionPlan
+import com.jecsdev.gestiora.domain.repository.prepaidSavings
+import com.jecsdev.gestiora.domain.repository.blocksCheckout
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -36,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.retain.retain
@@ -67,17 +73,6 @@ private enum class PremiumBenefit(
     Journal(Res.string.premium_journal, Res.string.premium_journal_detail, Res.drawable.premium_journal),
     AdFree(Res.string.premium_ad_free, Res.string.premium_ad_free_detail, Res.drawable.premium_sparkles),
 }
-
-private enum class PremiumPlan(val title: StringResource) {
-    Monthly(Res.string.premium_monthly),
-    Upfront(Res.string.premium_upfront),
-}
-
-private const val MIN_PREMIUM_MONTHS = 1
-private const val MAX_PREMIUM_MONTHS = 9
-private const val UPFRONT_REFERENCE_MONTHS = 6
-private const val UPFRONT_REFERENCE_CENTS = 2000
-private const val MONTHLY_PRICE_CENTS = 399
 
 @Composable
 internal fun PremiumScreen(
@@ -250,115 +245,104 @@ private fun OpenPrenatalHistoryCard(onHistory: () -> Unit) {
 
 @Composable
 internal fun PremiumPlansScreen(onBack: () -> Unit) {
-    PremiumPlansContent(onBack, initialPlan = PremiumPlan.Monthly)
-}
-
-@Composable
-private fun PremiumPlansContent(onBack: () -> Unit, initialPlan: PremiumPlan) {
     val ui = LocalUiCopy.current
-    var selected by retain { mutableStateOf(initialPlan) }
-    var months by retain { mutableIntStateOf(UPFRONT_REFERENCE_MONTHS) }
-    val upfrontTotal = (UPFRONT_REFERENCE_CENTS * months + UPFRONT_REFERENCE_MONTHS / 2) / UPFRONT_REFERENCE_MONTHS
+    val controls = LocalPremiumBilling.current
+    val state = controls?.state ?: BillingState()
+    var selection by retain { mutableStateOf<SubscriptionPlan?>(null) }
+    val selected = selection?.takeIf { it in state.plans } ?: state.plans.firstOrNull()
+    val monthly = state.plans.firstOrNull { it.autoRenews && it.offerId == null }
+    val busy = state.purchase == PurchaseState.Buying || state.purchase == PurchaseState.Restoring
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         ScreenBackButton(onBack)
-        EditorialHeader(ui.s(Res.string.premium_plans), ui.s(Res.string.premium_price_example))
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PremiumPlan.entries.forEach { plan ->
-                val isSelected = plan == selected
-                val colors = MaterialTheme.colorScheme
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (isSelected) colors.primaryContainer else colors.surface,
-                    contentColor = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
-                    border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outlineVariant),
-                ) {
-                    Column {
-                        Row(
-                            Modifier.fillMaxWidth().selectable(
-                                selected = isSelected, role = Role.RadioButton, onClick = { selected = plan },
-                            ).padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            RadioButton(selected = isSelected, onClick = null)
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(ui.s(plan.title), style = MaterialTheme.typography.titleMedium)
-                                val price = when (plan) {
-                                    PremiumPlan.Monthly -> ui.s(Res.string.premium_monthly_price, premiumUsd(ui, MONTHLY_PRICE_CENTS))
-                                    PremiumPlan.Upfront -> premiumUsd(ui, upfrontTotal)
-                                }
-                                Text(price, style = MaterialTheme.typography.titleLarge)
-                                if (plan == PremiumPlan.Upfront) {
-                                    Text(premiumMonths(ui, months), style = MaterialTheme.typography.bodyMedium)
+        EditorialHeader(ui.s(Res.string.premium_plans))
+        when (state.availability) {
+            BillingAvailability.Loading -> CircularProgressIndicator()
+            BillingAvailability.Error -> Text(ui.s(Res.string.billing_error))
+            BillingAvailability.Unavailable -> Text(ui.s(Res.string.billing_unavailable))
+            BillingAvailability.Available -> {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for ((autoRenews, plans) in state.plans.groupBy { it.autoRenews }) {
+                        EditorialSection(ui.s(if (autoRenews) Res.string.premium_monthly else Res.string.premium_upfront)) {
+                            EditorialRecordCard {
+                                for (plan in plans) {
+                                    val isSelected = plan == selected
+                                    Row(
+                                        Modifier.fillMaxWidth().selectable(isSelected, enabled = !busy, role = Role.RadioButton) {
+                                            selection = plan
+                                        }.padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        RadioButton(selected = isSelected, onClick = null, enabled = !busy)
+                                        Column {
+                                            for (phase in plan.introductoryPhases) {
+                                                val period = billingPeriodLabel(ui, phase.period)
+                                                Text(ui.s(Res.string.billing_intro_phase, phase.formattedPrice, period, phase.cycles))
+                                            }
+                                            Text("${plan.formattedPrice} · ${plan.currency}", style = MaterialTheme.typography.titleMedium)
+                                            plan.months?.let { Text(premiumMonths(ui, it)) }
+                                            Text(ui.s(if (autoRenews) Res.string.billing_auto_renew else Res.string.billing_no_renew))
+                                            if (!autoRenews && plan.offerId == null) prepaidSavings(monthly, plan)?.let { micros ->
+                                                Text(ui.s(Res.string.premium_upfront_savings, formatBillingAmount(ui, micros, plan.currency)))
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                        }
-                        if (isSelected && plan == PremiumPlan.Upfront) {
-                            UpfrontPaymentCalculator(
-                                months = months,
-                                onMonthsChange = { months = it },
-                                savings = MONTHLY_PRICE_CENTS * months - upfrontTotal,
-                            )
                         }
                     }
                 }
             }
         }
-        if (selected == PremiumPlan.Monthly) {
-            EditorialRecordCard {
-                Text(ui.s(Res.string.premium_plan_detail), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    ui.s(Res.string.premium_monthly_detail, premiumUsd(ui, MONTHLY_PRICE_CENTS)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+        val message = when (state.purchase) {
+            PurchaseState.Idle -> if (state.availability == BillingAvailability.Available && !state.canPurchase)
+                Res.string.premium_purchases_unavailable else null
+            PurchaseState.Buying -> Res.string.billing_buying
+            PurchaseState.Restoring -> Res.string.billing_restoring
+            PurchaseState.Pending -> Res.string.billing_pending
+            PurchaseState.Cancelled -> Res.string.billing_cancelled
+            PurchaseState.VerificationUnavailable -> Res.string.billing_verification_unavailable
+            PurchaseState.Rejected -> Res.string.billing_rejected
+            PurchaseState.Active -> Res.string.billing_active
+            PurchaseState.NothingToRestore -> Res.string.billing_nothing_to_restore
+            PurchaseState.Error -> Res.string.billing_error
         }
-        Text(
-            ui.s(Res.string.premium_purchases_unavailable),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        message?.let { Text(ui.s(it)) }
+        if (controls != null) {
+            if (selected != null) {
+                GradientButton(
+                    onClick = { controls.buy(selected) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = state.canPurchase && !state.purchase.blocksCheckout,
+                ) { Text(ui.s(Res.string.billing_continue)) }
+            }
+            if (state.availability == BillingAvailability.Error) {
+                TextButton(onClick = controls.retry, enabled = !busy) { Text(ui.s(Res.string.retry)) }
+            }
+            TextButton(onClick = controls.restore, enabled = !busy) { Text(ui.s(Res.string.billing_restore)) }
+            TextButton(onClick = controls.manage) { Text(ui.s(Res.string.billing_manage)) }
+        }
     }
 }
 
-@Composable
-private fun UpfrontPaymentCalculator(months: Int, onMonthsChange: (Int) -> Unit, savings: Int) {
-    val ui = LocalUiCopy.current
-    val label = ui.s(Res.string.premium_upfront_months)
-    val monthLabel = premiumMonths(ui, months)
-    Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        HorizontalDivider()
-        Text(label, style = MaterialTheme.typography.titleMedium)
-        Column {
-            PastelStepSlider(
-                value = months,
-                range = MIN_PREMIUM_MONTHS..MAX_PREMIUM_MONTHS,
-                label = label,
-                valueLabel = monthLabel,
-                onValueChange = onMonthsChange,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(premiumMonths(ui, MIN_PREMIUM_MONTHS), style = MaterialTheme.typography.labelMedium)
-                Text(premiumMonths(ui, MAX_PREMIUM_MONTHS), style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        Text(
-            ui.s(Res.string.premium_upfront_savings, premiumUsd(ui, savings)),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(ui.s(Res.string.premium_upfront_detail), style = MaterialTheme.typography.bodyMedium)
+private fun billingPeriodLabel(ui: UiCopy, period: String): String {
+    val (_, amount, unit) = Regex("(P)([0-9]+)([DWMY])").matchEntire(period)?.destructured ?: return period
+    val count = amount.toIntOrNull() ?: return period
+    return when (unit) {
+        "M" -> premiumMonths(ui, count)
+        "D" -> ui.s(if (count == 1) Res.string.billing_day else Res.string.billing_days, count)
+        "W" -> ui.s(if (count == 1) Res.string.billing_week else Res.string.billing_weeks, count)
+        else -> ui.s(if (count == 1) Res.string.billing_year else Res.string.billing_years, count)
     }
 }
 
-private fun premiumUsd(ui: UiCopy, cents: Int): String =
-    ui.s(Res.string.premium_usd_amount, cents / 100, (cents % 100).toString().padStart(2, '0'))
+private fun formatBillingAmount(ui: UiCopy, micros: Long, currency: String): String {
+    val decimal = (micros % 1_000_000).toString().padStart(6, '0').trimEnd('0')
+    return ui.s(Res.string.billing_savings_amount, micros / 1_000_000, decimal.ifEmpty { "0" }, currency)
+}
 
 private fun premiumMonths(ui: UiCopy, months: Int): String =
     if (months == 1) ui.s(Res.string.premium_one_month)
@@ -374,15 +358,6 @@ private fun PremiumPreview() {
 @Composable
 private fun PremiumPlansPreview() {
     PreviewContent(dark = false) { PremiumPlansScreen(onBack = {}) }
-}
-
-@Preview(name = "Premium · upfront calculator · light", widthDp = 320, heightDp = 800, locale = "es")
-@Preview(name = "Premium · upfront calculator · dark", widthDp = 320, heightDp = 800, locale = "es", uiMode = 0x20)
-@Composable
-private fun PremiumUpfrontCalculatorPreview() {
-    PreviewContent(dark = isSystemInDarkTheme()) {
-        PremiumPlansContent(onBack = {}, initialPlan = PremiumPlan.Upfront)
-    }
 }
 
 @Preview(name = "Premium · records banner · light", widthDp = 320, locale = "es")
