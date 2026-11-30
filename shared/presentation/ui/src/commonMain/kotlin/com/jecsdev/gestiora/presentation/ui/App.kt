@@ -54,6 +54,7 @@ fun App(
     prenatalReport: PrenatalReportControls? = null,
     pregnancyJournal: PregnancyJournalControls? = null,
     billingControls: PremiumBillingControls? = null,
+    premiumAccount: PremiumAccountControls? = null,
 ) {
     val application = applicationGraph ?: retain { RetainedAppGraph(CoreDependencyInjection.modules + platformModules) }.application
     KoinIsolatedContext(context = application) {
@@ -66,6 +67,7 @@ fun App(
             LocalPrenatalReport provides prenatalReport,
             LocalPregnancyJournal provides pregnancyJournal,
             LocalPremiumBilling provides billingControls,
+            LocalPremiumAccount provides premiumAccount,
         ) {
             UiCopyProvider {
                 MotionPreferences {

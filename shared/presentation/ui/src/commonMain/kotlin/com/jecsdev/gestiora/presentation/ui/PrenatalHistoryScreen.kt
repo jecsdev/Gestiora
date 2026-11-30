@@ -47,10 +47,10 @@ internal fun PrenatalHistoryRoute(
     val viewModel = koinInject<PrenatalHistoryViewModel>()
     var loadAttempt by remember { mutableIntStateOf(0) }
     var openedEntry by retain { mutableStateOf<PrenatalHistoryEntry?>(null) }
-    val hasAccess = LocalPremiumBilling.current?.hasAccess
+    val hasScope = LocalPremiumBilling.current?.hasScope
     val state by produceState<PrenatalHistoryUiState>(PrenatalHistoryUiState.Loading, viewModel, loadAttempt) {
         value = PrenatalHistoryUiState.Loading
-        if (hasAccess?.invoke() != false) value = viewModel.load()
+        if (hasScope?.invoke(com.jecsdev.gestiora.domain.repository.PremiumScope.AdvancedRecords) != false) value = viewModel.load()
     }
     ScreenExchange(openedEntry) { entry ->
         if (entry == null) {

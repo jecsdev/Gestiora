@@ -5,15 +5,28 @@ import kotlinx.coroutines.flow.StateFlow
 const val PREMIUM_PRODUCT_ID = "gestiora_premium"
 
 enum class BillingAvailability { Loading, Available, Unavailable, Error }
-enum class PurchaseState { Idle, Buying, Restoring, Pending, Cancelled, VerificationUnavailable, Rejected, Active, NothingToRestore, Error }
+enum class PurchaseState {
+    Idle, Buying, Restoring, Verifying, Pending, Cancelled, VerificationUnavailable, Rejected,
+    Active, NothingToRestore, RestoreRequired, Expired, IntegrityError, Error,
+}
 enum class EntitlementSource { VerifiedPurchase, DevelopmentPreview, AuthorizedReview }
 
-data class PremiumEntitlement(val source: EntitlementSource, val validForMillis: Long) {
+enum class PremiumScope(val claim: String) {
+    AdvancedRecords("advanced_records"), AdvancedStatistics("advanced_statistics"),
+    Journal("journal"), PdfExport("pdf_export"), ClinicalAttachments("clinical_attachments"),
+}
+
+data class PremiumEntitlement(
+    val source: EntitlementSource,
+    val validForMillis: Long,
+    val scopes: Set<PremiumScope> = emptySet(),
+) {
     fun isActive(elapsedMillis: Long): Boolean = elapsedMillis in 0 until validForMillis
 }
 
 fun canUsePremium(developmentPreview: Boolean, purchase: PremiumEntitlement?, elapsedMillis: Long): Boolean =
-    developmentPreview || (purchase?.source == EntitlementSource.VerifiedPurchase && purchase.isActive(elapsedMillis))
+    developmentPreview || (purchase != null && purchase.source != EntitlementSource.DevelopmentPreview &&
+        purchase.isActive(elapsedMillis))
 
 data class SubscriptionPricePhase(val formattedPrice: String, val period: String, val cycles: Int)
 
@@ -47,7 +60,8 @@ data class BillingState(
 
 val PurchaseState.blocksCheckout: Boolean get() = when (this) {
     PurchaseState.Buying, PurchaseState.Restoring, PurchaseState.Pending, PurchaseState.Active,
-    PurchaseState.VerificationUnavailable, PurchaseState.Rejected -> true
+    PurchaseState.VerificationUnavailable, PurchaseState.Rejected, PurchaseState.Verifying,
+    PurchaseState.RestoreRequired, PurchaseState.IntegrityError -> true
     else -> false
 }
 
@@ -73,6 +87,7 @@ interface BillingRepository {
 interface PremiumRepository {
     val entitlement: StateFlow<PremiumEntitlement?>
     fun hasAccess(): Boolean
+    fun hasAccess(scope: PremiumScope): Boolean
 }
 
 data class PurchaseProof(val productId: String, val token: String)
@@ -81,6 +96,9 @@ sealed interface PurchaseVerificationResult {
     data class Verified(val entitlement: PremiumEntitlement) : PurchaseVerificationResult
     data object Rejected : PurchaseVerificationResult
     data object Unavailable : PurchaseVerificationResult
+    data object RestoreRequired : PurchaseVerificationResult
+    data object Expired : PurchaseVerificationResult
+    data object IntegrityError : PurchaseVerificationResult
 }
 
 interface PurchaseVerification {

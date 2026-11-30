@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -24,6 +25,10 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.bouncycastle.provider)
     implementation(libs.google.play.billing)
+    implementation(libs.google.play.integrity)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.junit)
 
     implementation(libs.androidx.activity.compose)
@@ -32,6 +37,28 @@ dependencies {
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }
+
+fun com.android.build.api.dsl.ApplicationProductFlavor.premiumBackend(environment: String, defaultOrigin: String) {
+    fun setting(key: String, fallback: String = ""): String =
+        providers.gradleProperty("gestiora.$environment.$key").orElse(fallback).get()
+
+    fun stringField(name: String, value: String) {
+        val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+            .replace("\r", "\\r").replace("\n", "\\n")
+        buildConfigField("String", name, "\"$escaped\"")
+    }
+
+    stringField("PREMIUM_ORIGIN", setting("origin", defaultOrigin))
+    stringField("PREMIUM_ENVIRONMENT", environment)
+    stringField("PREMIUM_ISSUER", setting("issuer"))
+    stringField("PREMIUM_AUDIENCE", setting("audience", "com.jecsdev.gestiora"))
+    stringField("PREMIUM_PUBLIC_KEYS", setting("publicKeys"))
+    buildConfigField("long", "PREMIUM_PROJECT_NUMBER", "${setting("projectNumber").toLongOrNull() ?: 0}L")
+    buildConfigField("boolean", "PREMIUM_REMOTE", (setting("remote").toBooleanStrictOrNull() == true).toString())
+    buildConfigField("boolean", "PREMIUM_CHECKOUT", (setting("checkout").toBooleanStrictOrNull() == true).toString())
+}
+
+val enableLicenseTest = providers.gradleProperty("gestiora.enableLicenseTestVariant").orElse("false").map { it == "true" }
 
 android {
     namespace = "com.jecsdev.gestiora"
@@ -51,13 +78,24 @@ android {
     }
     flavorDimensions += "distribution"
     productFlavors {
-        create("production") { dimension = "distribution" }
+        create("production") {
+            dimension = "distribution"
+            premiumBackend("production", "https://api.gestiora.jecsdev.com")
+        }
+        create("licenseTest") {
+            dimension = "distribution"
+            versionNameSuffix = "-license-test"
+            premiumBackend("sandbox", "")
+        }
         create("internal") {
             dimension = "distribution"
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            premiumBackend("sandbox", "")
         }
     }
+    // Both Play variants have the same package, and both compile the real, preview-free entry points.
+    sourceSets.named("licenseTest") { kotlin.directories.add("src/production/kotlin") }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -74,13 +112,18 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
 androidComponents {
     beforeVariants { variant ->
-        val isInternal = variant.productFlavors.any { it == ("distribution" to "internal") }
-        variant.enable = if (isInternal) variant.buildType == "debug" else variant.buildType == "release"
+        val distribution = variant.productFlavors.single { it.first == "distribution" }.second
+        variant.enable = when (distribution) {
+            "internal" -> variant.buildType == "debug"
+            "licenseTest" -> enableLicenseTest.get() && variant.buildType == "release"
+            else -> variant.buildType == "release"
+        }
     }
 }
 

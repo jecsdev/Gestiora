@@ -19,3 +19,4 @@ captures
 node_modules/
 *.md
 !/README.md
+!/docs/BACKEND_INTEGRATION_STATUS.md

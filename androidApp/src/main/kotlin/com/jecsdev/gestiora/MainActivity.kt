@@ -1,12 +1,20 @@
 package com.jecsdev.gestiora
 
 import android.os.Bundle
+import android.net.ConnectivityManager
+import android.net.Network
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.jecsdev.gestiora.billing.premiumAccountControls
+import com.jecsdev.gestiora.domain.repository.PremiumScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.net.Uri
 import androidx.compose.runtime.collectAsState
 import com.jecsdev.gestiora.billing.PlayPremiumBilling
 import com.jecsdev.gestiora.domain.repository.BillingRepository
 import com.jecsdev.gestiora.domain.repository.PremiumRepository
-import com.jecsdev.gestiora.domain.repository.EntitlementSource
 import com.jecsdev.gestiora.domain.repository.PREMIUM_PRODUCT_ID
 import com.jecsdev.gestiora.presentation.ui.PremiumBillingControls
 import android.content.Intent
@@ -36,6 +44,27 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var resumed by mutableIntStateOf(0)
+    private val billing by lazy { (application as GestioraApplication).graph.koin.get<PlayPremiumBilling>() }
+    private var networkRegistered = false
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { billing.reconnected() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (billing.remote.config.available) {
+            val manager = getSystemService(ConnectivityManager::class.java)
+            networkRegistered = runCatching { manager.registerDefaultNetworkCallback(networkCallback) }.isSuccess
+        }
+    }
+
+    override fun onStop() {
+        if (networkRegistered) {
+            getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+            networkRegistered = false
+        }
+        super.onStop()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -50,14 +79,26 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (billing.remote.config.available) {
+                    while (true) {
+                        billing.refreshEntitlement()
+                        delay(30_000)
+                    }
+                }
+            }
+        }
 
         setContent {
             val app = application as GestioraApplication
-            val billing = remember(app) { app.graph.koin.get<PlayPremiumBilling>() }
             val premium = remember(app) { app.graph.koin.get<PremiumRepository>() }
             val entitlement by premium.entitlement.collectAsState()
             val billingState by billing.billingState.collectAsState()
-            val hasAccess = premium::hasAccess
+            val hasJournal = { premium.hasAccess(PremiumScope.Journal) }
+            val hasAttachments = { premium.hasAccess(PremiumScope.ClinicalAttachments) }
+            val hasPdf = { premium.hasAccess(PremiumScope.PdfExport) }
+            val account = remember(app) { premiumAccountControls(app, billing) }
             val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                 resumed++
                 app.refreshReminders()
@@ -66,9 +107,9 @@ class MainActivity : ComponentActivity() {
             val journal = remember(app) {
                 val repository = app.graph.koin.get<ProtectedPregnancyJournal>()
                 PregnancyJournalControls(
-                    load = { check(hasAccess()); withContext(Dispatchers.IO) { check(hasAccess()); repository.list() } },
-                    save = { entry -> withContext(Dispatchers.IO) { check(hasAccess()); repository.save(entry) } },
-                    delete = { id -> withContext(Dispatchers.IO) { check(hasAccess()); repository.delete(id) } },
+                    load = { check(hasJournal()); withContext(Dispatchers.IO) { check(hasJournal()); repository.list() } },
+                    save = { entry -> withContext(Dispatchers.IO) { check(hasJournal()); repository.save(entry) } },
+                    delete = { id -> withContext(Dispatchers.IO) { check(hasJournal()); repository.delete(id) } },
                 )
             }
             App(applicationGraph = app.graph, backupControls = rememberBackupControls(app), notificationControls = NotificationControls(
@@ -94,17 +135,19 @@ class MainActivity : ComponentActivity() {
                     }
                 },
             ), nativeAd = rememberNativeAdContent(this), prenatalHistoryPreview = premiumFeaturePreview,
-                premiumActive = entitlement?.source == EntitlementSource.VerifiedPurchase && hasAccess(),
+                premiumActive = entitlement != null && premium.hasAccess(),
+                premiumAccount = account,
                 billingControls = PremiumBillingControls(
                     state = billingState,
                     buy = { billing.purchase(this, it) },
                     restore = { billing.refresh(restore = true) },
                     retry = { billing.refresh() },
                     manage = { managePremiumSubscription() },
-                    hasAccess = hasAccess,
+                    hasScope = premium::hasAccess,
+                    source = entitlement?.source?.takeIf { premium.hasAccess() },
                 ),
-                clinicalAttachment = rememberClinicalAttachments(app, allowImport = entitlement != null && hasAccess(), hasAccess = hasAccess),
-                prenatalReport = rememberPrenatalReport(app, hasAccess),
+                clinicalAttachment = rememberClinicalAttachments(app, allowImport = hasAttachments(), hasAccess = hasAttachments),
+                prenatalReport = rememberPrenatalReport(app, hasPdf),
                 pregnancyJournal = journal,
             )
         }

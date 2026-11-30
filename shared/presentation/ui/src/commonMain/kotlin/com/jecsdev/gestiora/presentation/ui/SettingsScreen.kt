@@ -38,6 +38,8 @@ internal fun SettingsScreen(
     onPremium: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     onPrivacyPolicy: (() -> Unit)? = null,
+    onReviewerAccess: (() -> Unit)? = null,
+    onPremiumRecovery: (() -> Unit)? = null,
 ) {
     val ui = LocalUiCopy.current
     Column(
@@ -66,8 +68,16 @@ internal fun SettingsScreen(
         preferences()
         EditorialSection(ui.s(Res.string.settings_premium_title)) {
             EditorialRecordCard {
-                Text(ui.s(Res.string.settings_premium_preview), style = MaterialTheme.typography.bodyMedium)
+                val source = LocalPremiumBilling.current?.source
+                val description = when (source) {
+                    com.jecsdev.gestiora.domain.repository.EntitlementSource.AuthorizedReview -> Res.string.reviewer_activated
+                    com.jecsdev.gestiora.domain.repository.EntitlementSource.VerifiedPurchase -> Res.string.billing_active
+                    else -> Res.string.settings_premium_preview
+                }
+                Text(ui.s(description), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onPremium) { Text(ui.s(Res.string.premium_view_benefits)) }
+                onPremiumRecovery?.let { TextButton(onClick = it) { Text(ui.s(Res.string.premium_recovery)) } }
+                onReviewerAccess?.let { TextButton(onClick = it) { Text(ui.s(Res.string.reviewer_access)) } }
             }
         }
         LocalNativeAd.current?.invoke(NativeAdPlacement.SettingsFooter)

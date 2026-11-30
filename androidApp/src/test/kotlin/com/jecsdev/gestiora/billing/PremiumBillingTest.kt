@@ -53,22 +53,30 @@ class PremiumBillingTest {
         assertFalse(canUsePremium(false, verified, -1))
     }
 
-    @Test fun pendingAndEmptyRestoresNeverVerifyOrAcknowledge() = runBlocking {
-        val pending = SubscriptionPurchase("test", SubscriptionPurchase.Phase.Pending, false)
+    @Test fun pendingAndEmptyRestoresNeverVerify() = runBlocking {
+        val pending = SubscriptionPurchase("test", SubscriptionPurchase.Phase.Pending)
         val queued = resolvePremiumPurchases(listOf(pending), PurchaseState.NothingToRestore) { error("Pending purchase verified") }
-        assertEquals(PurchaseState.Pending, queued.state)
-        assertNull(queued.entitlement)
-        assertNull(queued.acknowledgementToken)
+        assertEquals(PurchaseState.Pending, queued)
         val empty = resolvePremiumPurchases(emptyList(), PurchaseState.NothingToRestore) { error("No purchase to verify") }
-        assertEquals(PurchaseState.NothingToRestore, empty.state)
+        assertEquals(PurchaseState.NothingToRestore, empty)
     }
 
-    @Test fun restorationOnlyGrantsAndAcknowledgesAfterVerification() = runBlocking {
-        val purchase = SubscriptionPurchase("test", SubscriptionPurchase.Phase.Purchased, false)
+    @Test fun pendingTopUpKeepsTheExistingVerifiedGrantWhileReportingPending() = runBlocking {
+        val original = SubscriptionPurchase("original", SubscriptionPurchase.Phase.Purchased)
+        val topUp = SubscriptionPurchase("top-up", SubscriptionPurchase.Phase.Pending)
+        val calls = mutableListOf<String>()
+        val result = resolvePremiumPurchases(listOf(topUp, original), PurchaseState.Idle) { proof ->
+            calls += proof.token
+            PurchaseVerificationResult.Verified(PremiumEntitlement(EntitlementSource.VerifiedPurchase, 100))
+        }
+        assertEquals(PurchaseState.Pending, result)
+        assertEquals(listOf("original"), calls)
+    }
+
+    @Test fun restorationRequiresACommercialBackendEntitlement() = runBlocking {
+        val purchase = SubscriptionPurchase("test", SubscriptionPurchase.Phase.Purchased)
         val unverified = resolvePremiumPurchases(listOf(purchase), PurchaseState.Idle) { PurchaseVerificationResult.Unavailable }
-        assertEquals(PurchaseState.VerificationUnavailable, unverified.state)
-        assertNull(unverified.entitlement)
-        assertNull(unverified.acknowledgementToken)
+        assertEquals(PurchaseState.VerificationUnavailable, unverified)
         val valid = PremiumEntitlement(EntitlementSource.VerifiedPurchase, 100)
         var calls = 0
         val restored = resolvePremiumPurchases(listOf(purchase, purchase), PurchaseState.NothingToRestore) {
@@ -77,12 +85,14 @@ class PremiumBillingTest {
             PurchaseVerificationResult.Verified(valid)
         }
         assertEquals(1, calls)
-        assertEquals(PurchaseState.Active, restored.state)
-        assertEquals(valid, restored.entitlement)
-        assertEquals("test", restored.acknowledgementToken)
-        val alreadyAcknowledged = resolvePremiumPurchases(listOf(purchase.copy(acknowledged = true)), PurchaseState.Idle) {
-            PurchaseVerificationResult.Verified(valid)
+        assertEquals(PurchaseState.Active, restored)
+        val reviewer = resolvePremiumPurchases(listOf(purchase), PurchaseState.Idle) {
+            PurchaseVerificationResult.Verified(valid.copy(source = EntitlementSource.AuthorizedReview))
         }
-        assertNull(alreadyAcknowledged.acknowledgementToken)
+        assertEquals(PurchaseState.Rejected, reviewer)
+        val needsRecovery = resolvePremiumPurchases(listOf(purchase), PurchaseState.Idle) {
+            PurchaseVerificationResult.RestoreRequired
+        }
+        assertEquals(PurchaseState.RestoreRequired, needsRecovery)
     }
 }

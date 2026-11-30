@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jecsdev.gestiora.domain.models.DatingMethod
+import com.jecsdev.gestiora.domain.repository.PremiumScope
 import com.jecsdev.gestiora.domain.models.NoteTaskStatus
 import com.jecsdev.gestiora.domain.models.PregnancyProfile
 import com.jecsdev.gestiora.presentation.viewmodels.ProfileViewModel
@@ -62,12 +63,17 @@ internal enum class AppDestination(val label: StringResource) {
 
 private enum class DetailRoute {
     Settings, Premium, Plans, PlansFromRecords, History, HistoryFromRecords,
-    Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal, PrivacyPolicy,
+    Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal, PrivacyPolicy, Review, Recovery, RecoveryFromPlans,
 }
 
-private val protectedPremiumRoutes = setOf(
-    DetailRoute.History, DetailRoute.HistoryFromRecords, DetailRoute.Report,
-    DetailRoute.HistoryReport, DetailRoute.HistoryReportFromRecords, DetailRoute.Statistics, DetailRoute.Journal,
+private val protectedPremiumRoutes = mapOf(
+    DetailRoute.History to PremiumScope.AdvancedRecords,
+    DetailRoute.HistoryFromRecords to PremiumScope.AdvancedRecords,
+    DetailRoute.Report to PremiumScope.PdfExport,
+    DetailRoute.HistoryReport to PremiumScope.PdfExport,
+    DetailRoute.HistoryReportFromRecords to PremiumScope.PdfExport,
+    DetailRoute.Statistics to PremiumScope.AdvancedStatistics,
+    DetailRoute.Journal to PremiumScope.Journal,
 )
 
 private val premiumAnimatedRoutes = setOf(
@@ -92,6 +98,10 @@ internal fun NavigationShell(
     var notesStatus by retain { mutableStateOf<NoteTaskStatus?>(null) }
     var openConditions by retain { mutableStateOf(false) }
     var detailRoute by retain { mutableStateOf<DetailRoute?>(null) }
+    var recoveryReturn by retain { mutableStateOf(DetailRoute.Plans) }
+    val account = LocalPremiumAccount.current
+    val billing = LocalPremiumBilling.current
+    fun has(scope: PremiumScope): Boolean = billing?.hasScope?.invoke(scope) ?: prenatalHistoryPreview
     val recordSection = key(destination) {
         retain {
             mutableStateOf(
@@ -117,7 +127,8 @@ internal fun NavigationShell(
             DetailRoute.Plans, DetailRoute.History, DetailRoute.Statistics, DetailRoute.Report, DetailRoute.Journal -> DetailRoute.Premium
             DetailRoute.HistoryReport -> DetailRoute.History
             DetailRoute.HistoryReportFromRecords -> DetailRoute.HistoryFromRecords
-            DetailRoute.Premium, DetailRoute.PrivacyPolicy -> DetailRoute.Settings
+            DetailRoute.Premium, DetailRoute.PrivacyPolicy, DetailRoute.Review, DetailRoute.Recovery -> DetailRoute.Settings
+            DetailRoute.RecoveryFromPlans -> recoveryReturn
             DetailRoute.Settings, DetailRoute.PlansFromRecords, DetailRoute.HistoryFromRecords, null -> null
         }
     }
@@ -158,9 +169,13 @@ internal fun NavigationShell(
                 val entrance = if (screen in premiumAnimatedRoutes) Modifier else Modifier.screenEntrance(12.dp)
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).then(entrance)) {
                     AppointmentBackHandler(enabled = screen != null, onBack = ::closeDetail)
-                    val hasAccess = LocalPremiumBilling.current?.hasAccess
-                    if (screen in protectedPremiumRoutes && (!prenatalHistoryPreview || hasAccess?.invoke() == false)) {
-                        ScreenBackButton(::closeDetail)
+                    val requiredScope = protectedPremiumRoutes[screen]
+                    val fromHistory = screen == DetailRoute.HistoryReport || screen == DetailRoute.HistoryReportFromRecords
+                    if ((requiredScope != null && !has(requiredScope)) || (fromHistory && !has(PremiumScope.AdvancedRecords))) {
+                        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+                            ScreenBackButton(::closeDetail)
+                            Text(ui.s(Res.string.billing_expired))
+                        }
                         return@Box
                     }
                     when (screen) {
@@ -168,7 +183,11 @@ internal fun NavigationShell(
                             preferences, exportBackup, onBack = ::closeDetail,
                             onPremium = { detailRoute = DetailRoute.Premium }, scrollState = settingsScroll,
                             onPrivacyPolicy = { detailRoute = DetailRoute.PrivacyPolicy },
+                            onReviewerAccess = if (account != null) ({ detailRoute = DetailRoute.Review }) else null,
+                            onPremiumRecovery = if (account != null) ({ detailRoute = DetailRoute.Recovery }) else null,
                         )
+                        DetailRoute.Review -> ReviewerAccessScreen(::closeDetail)
+                        DetailRoute.Recovery, DetailRoute.RecoveryFromPlans -> PremiumRecoveryScreen(::closeDetail)
                         DetailRoute.PrivacyPolicy -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
                                 ScreenBackButton(::closeDetail)
@@ -179,20 +198,26 @@ internal fun NavigationShell(
                         DetailRoute.Premium -> PremiumScreen(
                             onBack = ::closeDetail, onPlans = { detailRoute = DetailRoute.Plans },
                             scrollState = premiumScroll,
-                            onHistory = if (prenatalHistoryPreview) ({ detailRoute = DetailRoute.History }) else null,
-                            onStatistics = if (prenatalHistoryPreview) ({ detailRoute = DetailRoute.Statistics }) else null,
-                            onReport = if (prenatalHistoryPreview && LocalPrenatalReport.current != null) {
+                            onHistory = if (has(PremiumScope.AdvancedRecords)) ({ detailRoute = DetailRoute.History }) else null,
+                            onStatistics = if (has(PremiumScope.AdvancedStatistics)) ({ detailRoute = DetailRoute.Statistics }) else null,
+                            onReport = if (has(PremiumScope.PdfExport) && LocalPrenatalReport.current != null) {
                                 { detailRoute = DetailRoute.Report }
                             } else null,
-                            onJournal = if (prenatalHistoryPreview && LocalPregnancyJournal.current != null) {
+                            onJournal = if (has(PremiumScope.Journal) && LocalPregnancyJournal.current != null) {
                                 { detailRoute = DetailRoute.Journal }
                             } else null,
                         )
-                        DetailRoute.Plans, DetailRoute.PlansFromRecords -> PremiumPlansScreen(onBack = ::closeDetail)
+                        DetailRoute.Plans, DetailRoute.PlansFromRecords -> PremiumPlansScreen(
+                            onBack = ::closeDetail,
+                            onRecover = if (account != null) ({
+                                recoveryReturn = if (screen == DetailRoute.PlansFromRecords) DetailRoute.PlansFromRecords else DetailRoute.Plans
+                                detailRoute = DetailRoute.RecoveryFromPlans
+                            }) else null,
+                        )
                         DetailRoute.History, DetailRoute.HistoryFromRecords -> PrenatalHistoryRoute(
                             onBack = ::closeDetail,
                             listState = historyScroll,
-                            onReport = if (LocalPrenatalReport.current != null) {
+                            onReport = if (has(PremiumScope.PdfExport) && LocalPrenatalReport.current != null) {
                                 {
                                     detailRoute = if (screen == DetailRoute.History) DetailRoute.HistoryReport
                                     else DetailRoute.HistoryReportFromRecords
@@ -233,7 +258,7 @@ internal fun NavigationShell(
                                 sectionsScroll = recordSectionsScroll,
                                 onSectionChange = { recordSection.value = it },
                                 onPremiumPlans = { detailRoute = DetailRoute.PlansFromRecords },
-                                onHistory = if (prenatalHistoryPreview) ({ detailRoute = DetailRoute.HistoryFromRecords }) else null,
+                                onHistory = if (has(PremiumScope.AdvancedRecords)) ({ detailRoute = DetailRoute.HistoryFromRecords }) else null,
                                 onNavigationLockChange = { navigationLocked = it },
                             )
                             AppDestination.Baby -> BabyScreen(profile, viewModel, catalogTransition, showBabyContent) { catalogOpen = it }

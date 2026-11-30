@@ -92,7 +92,12 @@ internal fun PremiumScreen(
     ) {
         ScreenBackButton(onBack)
         PastelHero {
-            EditorialStatus(ui.s(Res.string.premium_planned))
+            val status = when (LocalPremiumBilling.current?.source) {
+                com.jecsdev.gestiora.domain.repository.EntitlementSource.AuthorizedReview -> Res.string.reviewer_activated
+                com.jecsdev.gestiora.domain.repository.EntitlementSource.VerifiedPurchase -> Res.string.billing_active
+                else -> Res.string.premium_planned
+            }
+            EditorialStatus(ui.s(status))
             EditorialHeader(
                 title = ui.s(Res.string.settings_premium_title),
                 supporting = ui.s(Res.string.premium_intro),
@@ -244,14 +249,14 @@ private fun OpenPrenatalHistoryCard(onHistory: () -> Unit) {
 }
 
 @Composable
-internal fun PremiumPlansScreen(onBack: () -> Unit) {
+internal fun PremiumPlansScreen(onBack: () -> Unit, onRecover: (() -> Unit)? = null) {
     val ui = LocalUiCopy.current
     val controls = LocalPremiumBilling.current
     val state = controls?.state ?: BillingState()
     var selection by retain { mutableStateOf<SubscriptionPlan?>(null) }
     val selected = selection?.takeIf { it in state.plans } ?: state.plans.firstOrNull()
     val monthly = state.plans.firstOrNull { it.autoRenews && it.offerId == null }
-    val busy = state.purchase == PurchaseState.Buying || state.purchase == PurchaseState.Restoring
+    val busy = state.purchase in setOf(PurchaseState.Buying, PurchaseState.Restoring, PurchaseState.Verifying)
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -300,18 +305,25 @@ internal fun PremiumPlansScreen(onBack: () -> Unit) {
         val message = when (state.purchase) {
             PurchaseState.Idle -> if (state.availability == BillingAvailability.Available && !state.canPurchase)
                 Res.string.premium_purchases_unavailable else null
+            PurchaseState.Verifying -> Res.string.billing_verifying
+            PurchaseState.RestoreRequired -> Res.string.billing_restore_required
+            PurchaseState.Expired -> Res.string.billing_expired
+            PurchaseState.IntegrityError -> Res.string.billing_integrity_error
             PurchaseState.Buying -> Res.string.billing_buying
             PurchaseState.Restoring -> Res.string.billing_restoring
             PurchaseState.Pending -> Res.string.billing_pending
             PurchaseState.Cancelled -> Res.string.billing_cancelled
             PurchaseState.VerificationUnavailable -> Res.string.billing_verification_unavailable
             PurchaseState.Rejected -> Res.string.billing_rejected
-            PurchaseState.Active -> Res.string.billing_active
+            PurchaseState.Active -> if (controls?.source == com.jecsdev.gestiora.domain.repository.EntitlementSource.AuthorizedReview)
+                Res.string.reviewer_activated else Res.string.billing_active
             PurchaseState.NothingToRestore -> Res.string.billing_nothing_to_restore
             PurchaseState.Error -> Res.string.billing_error
         }
         message?.let { Text(ui.s(it)) }
         if (controls != null) {
+            TextButton(onClick = controls.restore, enabled = !busy) { Text(ui.s(Res.string.billing_restore)) }
+            onRecover?.let { TextButton(onClick = it, enabled = !busy) { Text(ui.s(Res.string.premium_recovery)) } }
             if (selected != null) {
                 GradientButton(
                     onClick = { controls.buy(selected) },
@@ -322,7 +334,6 @@ internal fun PremiumPlansScreen(onBack: () -> Unit) {
             if (state.availability == BillingAvailability.Error) {
                 TextButton(onClick = controls.retry, enabled = !busy) { Text(ui.s(Res.string.retry)) }
             }
-            TextButton(onClick = controls.restore, enabled = !busy) { Text(ui.s(Res.string.billing_restore)) }
             TextButton(onClick = controls.manage) { Text(ui.s(Res.string.billing_manage)) }
         }
     }
