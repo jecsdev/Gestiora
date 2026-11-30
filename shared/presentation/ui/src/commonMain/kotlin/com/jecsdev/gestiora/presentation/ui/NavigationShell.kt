@@ -80,7 +80,6 @@ internal fun NavigationShell(
     preferences: @Composable () -> Unit,
     exportBackup: (@Composable () -> Unit)? = null,
     prenatalHistoryPreview: Boolean = false,
-    privacyPolicyContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val ui = LocalUiCopy.current
     var navigationLocked by retain { mutableStateOf(false) }
@@ -158,14 +157,14 @@ internal fun NavigationShell(
                         DetailRoute.Settings -> SettingsScreen(
                             preferences, exportBackup, onBack = ::closeDetail,
                             onPremium = { detailRoute = DetailRoute.Premium }, scrollState = settingsScroll,
-                            onPrivacyPolicy = privacyPolicyContent?.let { { detailRoute = DetailRoute.PrivacyPolicy } },
+                            onPrivacyPolicy = { detailRoute = DetailRoute.PrivacyPolicy },
                         )
                         DetailRoute.PrivacyPolicy -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
                                 ScreenBackButton(::closeDetail)
                                 EditorialHeader(ui.s(Res.string.settings_privacy_policy), compact = true)
                             }
-                            privacyPolicyContent?.invoke(Modifier.fillMaxWidth().weight(1f))
+                            PrivacyPolicy(Modifier.fillMaxWidth().weight(1f))
                         }
                         DetailRoute.Premium -> PremiumScreen(
                             onBack = ::closeDetail, onPlans = { detailRoute = DetailRoute.Plans },

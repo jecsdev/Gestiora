@@ -615,6 +615,8 @@
     <string name="settings_title">Settings</string>
     <string name="settings_data_and_privacy">Data and privacy</string>
     <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_url">https://gestiora.jecsdev.com/en/privacy/</string>
+    <string name="privacy_policy_load_error">Could not open the privacy policy. Check your connection and try again.</string>
     <string name="settings_local_storage">Gestiora stores your pregnancy records on this device.</string>
     <string name="settings_restore_onboarding">To restore your records on another device, select “Import encrypted backup” during initial setup.</string>
     <string name="settings_premium_title">Gestiora Premium</string>

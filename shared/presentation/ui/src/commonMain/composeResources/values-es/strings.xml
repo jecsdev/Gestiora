@@ -615,6 +615,8 @@
     <string name="settings_title">Ajustes</string>
     <string name="settings_data_and_privacy">Datos y privacidad</string>
     <string name="settings_privacy_policy">Política de privacidad</string>
+    <string name="privacy_policy_url">https://gestiora.jecsdev.com/privacy/</string>
+    <string name="privacy_policy_load_error">No se pudo abrir la política de privacidad. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="settings_local_storage">Gestiora guarda tus registros del embarazo en este dispositivo.</string>
     <string name="settings_restore_onboarding">Para recuperar tus registros en otro dispositivo, elige «Importar copia cifrada» durante la configuración inicial.</string>
     <string name="settings_premium_title">Gestiora Premium</string>

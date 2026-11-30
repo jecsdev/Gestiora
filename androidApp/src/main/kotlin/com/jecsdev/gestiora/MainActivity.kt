@@ -81,7 +81,6 @@ class MainActivity : ComponentActivity() {
                 clinicalAttachment = rememberClinicalAttachments(app, allowImport = premiumFeaturePreview),
                 prenatalReport = rememberPrenatalReport(app),
                 pregnancyJournal = journal,
-                privacyPolicyContent = { AndroidPrivacyPolicy(it) },
             )
         }
     }

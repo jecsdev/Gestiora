@@ -615,6 +615,8 @@
     <string name="settings_title">Paramètres</string>
     <string name="settings_data_and_privacy">Données et confidentialité</string>
     <string name="settings_privacy_policy">Politique de confidentialité</string>
+    <string name="privacy_policy_url">https://gestiora.jecsdev.com/fr/privacy/</string>
+    <string name="privacy_policy_load_error">Impossible d’ouvrir la politique de confidentialité. Vérifiez votre connexion et réessayez.</string>
     <string name="settings_local_storage">Gestiora conserve vos données de grossesse sur cet appareil.</string>
     <string name="settings_restore_onboarding">Pour récupérer vos données sur un autre appareil, sélectionnez « Importer une sauvegarde chiffrée » lors de la configuration initiale.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
