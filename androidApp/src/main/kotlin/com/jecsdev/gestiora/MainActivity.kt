@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 },
-            ), nativeAd = rememberNativeAdContent(this), prenatalHistoryPreview = premiumFeaturePreview,
+            ), prenatalHistoryPreview = premiumFeaturePreview,
                 premiumActive = entitlement != null && premium.hasAccess(),
                 premiumAccount = account,
                 billingControls = PremiumBillingControls(

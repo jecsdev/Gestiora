@@ -47,7 +47,6 @@ fun App(
     applicationGraph: org.koin.core.KoinApplication? = null,
     notificationControls: NotificationControls = NotificationControls(),
     backupControls: BackupControls? = null,
-    nativeAd: NativeAdContent? = null,
     prenatalHistoryPreview: Boolean = false,
     premiumActive: Boolean = false,
     clinicalAttachment: ClinicalAttachmentContent? = null,
@@ -62,7 +61,6 @@ fun App(
         CompositionLocalProvider(
             LocalSaveableStateRegistry provides null,
             LocalNotificationControls provides notificationControls,
-            LocalNativeAd provides nativeAd.takeUnless { premiumActive },
             LocalClinicalAttachment provides clinicalAttachment,
             LocalPrenatalReport provides prenatalReport,
             LocalPregnancyJournal provides pregnancyJournal,

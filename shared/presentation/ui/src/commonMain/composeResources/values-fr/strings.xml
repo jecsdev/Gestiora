@@ -620,7 +620,7 @@
     <string name="settings_local_storage">Gestiora conserve vos données de grossesse sur cet appareil.</string>
     <string name="settings_restore_onboarding">Pour récupérer vos données sur un autre appareil, sélectionnez « Importer une sauvegarde chiffrée » lors de la configuration initiale.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
-    <string name="settings_premium_preview">Parmi les fonctionnalités prévues figurent un dossier prénatal avancé, des rapports PDF pour vos consultations et une expérience sans publicité.</string>
+    <string name="settings_premium_preview">Premium comprend un dossier prénatal avancé, des rapports PDF personnalisables, des statistiques détaillées et un journal de grossesse.</string>
     <string name="backup_available_in_settings">Vous pouvez enregistrer une sauvegarde chiffrée depuis les paramètres pour transférer vos données vers un autre appareil.</string>
     <string name="premium_view_benefits">Voir les avantages</string>
     <string name="premium_planned">Fonctionnalités prévues</string>
@@ -634,8 +634,6 @@
     <string name="premium_statistics_detail">Consultez les graphiques et les tendances de vos données au fil de la grossesse.</string>
     <string name="premium_journal">Journal de grossesse</string>
     <string name="premium_journal_detail">Gardez vos notes personnelles et vos souvenirs dans un espace distinct de votre dossier prénatal.</string>
-    <string name="premium_ad_free">Expérience sans publicité</string>
-    <string name="premium_ad_free_detail">Utilisez Gestiora sans publicité tant que votre accès Premium est actif.</string>
     <string name="premium_view_plans">Voir les offres</string>
     <string name="premium_free_features">La sauvegarde chiffrée et les fonctionnalités actuelles restent gratuites.</string>
     <string name="premium_collapse">Masquer les détails</string>

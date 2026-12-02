@@ -1,4 +1,7 @@
 <resources>
+    <string name="premium_checkout_privacy">Google Play processes the payment. Gestiora uses an internet connection and a pseudonymous identifier to link and verify purchases. Your health records stay on your device.</string>
+    <string name="premium_recovery_privacy">Premium recovery uses an internet connection to verify this installation and restore access to Premium.</string>
+    <string name="premium_privacy_link">Privacy and Premium purchases</string>
     <string name="reviewer_access">Reviewer access</string>
     <string name="reviewer_description">Enter the review code to access Premium features. Activation requires an internet connection.</string>
     <string name="reviewer_code">Review code</string>

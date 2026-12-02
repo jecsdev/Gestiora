@@ -1,4 +1,7 @@
 <resources>
+    <string name="premium_checkout_privacy">Google Play procesa el pago. Gestiora usa una conexión a Internet y un identificador seudónimo para vincular y verificar las compras. Tus registros de salud se quedan en tu dispositivo.</string>
+    <string name="premium_recovery_privacy">La recuperación de Premium usa Internet para verificar esta instalación y restaurar el acceso a Premium.</string>
+    <string name="premium_privacy_link">Privacidad y compras Premium</string>
     <string name="reviewer_access">Acceso de revisión</string>
     <string name="reviewer_description">Ingresa el código de revisión para acceder a las funciones Premium. Se requiere conexión a Internet.</string>
     <string name="reviewer_code">Código de revisión</string>

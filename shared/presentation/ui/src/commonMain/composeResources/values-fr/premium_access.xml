@@ -1,4 +1,7 @@
 <resources>
+    <string name="premium_checkout_privacy">Google Play traite le paiement. Gestiora utilise une connexion Internet et un identifiant pseudonyme pour associer et vérifier les achats. Vos données de santé restent sur votre appareil.</string>
+    <string name="premium_recovery_privacy">La récupération de Premium utilise Internet pour vérifier cette installation et rétablir votre accès à Premium.</string>
+    <string name="premium_privacy_link">Confidentialité et achats Premium</string>
     <string name="reviewer_access">Accès évaluateur</string>
     <string name="reviewer_description">Saisissez le code de révision pour accéder aux fonctionnalités Premium. Une connexion Internet est nécessaire.</string>
     <string name="reviewer_code">Code de révision</string>

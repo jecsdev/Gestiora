@@ -71,7 +71,6 @@ private enum class PremiumBenefit(
     Reports(Res.string.premium_reports, Res.string.premium_reports_detail, Res.drawable.premium_report),
     Statistics(Res.string.premium_statistics, Res.string.premium_statistics_detail, Res.drawable.premium_chart),
     Journal(Res.string.premium_journal, Res.string.premium_journal_detail, Res.drawable.premium_journal),
-    AdFree(Res.string.premium_ad_free, Res.string.premium_ad_free_detail, Res.drawable.premium_sparkles),
 }
 
 @Composable
@@ -322,6 +321,11 @@ internal fun PremiumPlansScreen(onBack: () -> Unit, onRecover: (() -> Unit)? = n
         }
         message?.let { Text(ui.s(it)) }
         if (controls != null) {
+            Text(
+                ui.s(Res.string.premium_checkout_privacy),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            PremiumPrivacyLink()
             TextButton(onClick = controls.restore, enabled = !busy) { Text(ui.s(Res.string.billing_restore)) }
             onRecover?.let { TextButton(onClick = it, enabled = !busy) { Text(ui.s(Res.string.premium_recovery)) } }
             if (selected != null) {

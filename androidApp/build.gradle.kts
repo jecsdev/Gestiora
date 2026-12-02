@@ -126,8 +126,3 @@ androidComponents {
         }
     }
 }
-
-dependencies {
-    add("internalImplementation", libs.google.mobile.ads)
-    add("internalImplementation", libs.google.ump)
-}

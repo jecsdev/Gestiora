@@ -620,7 +620,7 @@
     <string name="settings_local_storage">Gestiora guarda tus registros del embarazo en este dispositivo.</string>
     <string name="settings_restore_onboarding">Para recuperar tus registros en otro dispositivo, elige «Importar copia cifrada» durante la configuración inicial.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
-    <string name="settings_premium_preview">Estamos preparando un historial prenatal avanzado, informes PDF para tus consultas y una experiencia sin anuncios.</string>
+    <string name="settings_premium_preview">Premium incluye un historial prenatal avanzado, informes PDF personalizables, estadísticas detalladas y un diario del embarazo.</string>
     <string name="backup_available_in_settings">Puedes guardar una copia cifrada desde Ajustes para llevar tus registros a otro dispositivo.</string>
     <string name="premium_view_benefits">Ver beneficios</string>
     <string name="premium_planned">Funciones previstas</string>
@@ -634,8 +634,6 @@
     <string name="premium_statistics_detail">Consulta gráficas y tendencias de tus registros a lo largo del embarazo.</string>
     <string name="premium_journal">Diario del embarazo</string>
     <string name="premium_journal_detail">Guarda notas personales y recuerdos en un espacio separado del historial prenatal.</string>
-    <string name="premium_ad_free">Experiencia sin anuncios</string>
-    <string name="premium_ad_free_detail">Usa Gestiora sin anuncios mientras tu acceso Premium esté activo.</string>
     <string name="premium_view_plans">Ver planes</string>
     <string name="premium_free_features">La copia cifrada y las funciones actuales siguen siendo gratuitas.</string>
     <string name="premium_collapse">Ocultar detalles</string>

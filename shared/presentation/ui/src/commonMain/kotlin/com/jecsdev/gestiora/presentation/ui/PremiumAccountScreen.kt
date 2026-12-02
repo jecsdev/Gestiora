@@ -149,6 +149,8 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
             return@PremiumAccountPage
         }
         Text(ui.s(Res.string.premium_recovery_description))
+        Text(ui.s(Res.string.premium_recovery_privacy), style = MaterialTheme.typography.bodyMedium)
+        PremiumPrivacyLink()
         PremiumActionFeedback(busy, result, success)
         if (pending) {
             Text(ui.s(Res.string.premium_recovery_pending))

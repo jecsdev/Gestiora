@@ -80,7 +80,6 @@ internal fun SettingsScreen(
                 onReviewerAccess?.let { TextButton(onClick = it) { Text(ui.s(Res.string.reviewer_access)) } }
             }
         }
-        LocalNativeAd.current?.invoke(NativeAdPlacement.SettingsFooter)
     }
 }
 
