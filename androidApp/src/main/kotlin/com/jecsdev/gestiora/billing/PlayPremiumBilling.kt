@@ -6,7 +6,10 @@ import com.android.billingclient.api.*
 import com.jecsdev.gestiora.domain.repository.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
@@ -15,15 +18,20 @@ internal class PlayPremiumBilling(
     context: Context,
     val remote: RemotePremium,
     private val developmentPreview: Boolean,
+    private val protectionPrompt: PremiumProtectionPrompt,
 ) : BillingRepository, PremiumRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lock = Mutex()
     private val state = MutableStateFlow(BillingState(availability = BillingAvailability.Loading))
     override val billingState = state.asStateFlow()
     override val entitlement = remote.entitlement
+    val showProtectionPrompt = combine(protectionPrompt.visible, entitlement) { offered, grant ->
+        offered && grant?.source == EntitlementSource.VerifiedPurchase && remote.hasAccess()
+    }.stateIn(scope, SharingStarted.Eagerly, false)
     private var catalog = emptyList<PlayPlan>()
     private var buying = false
     private var checkoutLaunched = false
+    private var awaitingProtectionCandidate = false
     private var checkoutRecovery: Job? = null
     private var refreshJob: Job? = null
     private var lastVerifyAt = -1L
@@ -35,6 +43,19 @@ internal class PlayPremiumBilling(
                 lock.withLock {
                     buying = false
                     checkoutLaunched = false
+                    if (awaitingProtectionCandidate) {
+                        awaitingProtectionCandidate = false
+                        if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                            purchases.orEmpty().filter { purchase ->
+                                PREMIUM_PRODUCT_ID in purchase.products && !purchase.isSuspended &&
+                                    purchase.purchaseState in setOf(Purchase.PurchaseState.PURCHASED, Purchase.PurchaseState.PENDING)
+                            }.singleOrNull()?.let { purchase ->
+                                protectionPrompt.recordCandidate(purchase.purchaseToken,
+                                    purchase.accountIdentifiers?.obfuscatedAccountId, purchase.purchaseTime)
+                            }
+                        }
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                    }
                     when (result.responseCode) {
                         BillingClient.BillingResponseCode.OK -> reconcile(purchases.orEmpty(), PurchaseState.Error, verify = true)
                         BillingClient.BillingResponseCode.USER_CANCELED -> update(PurchaseState.Cancelled)
@@ -48,6 +69,8 @@ internal class PlayPremiumBilling(
         .enableAutoServiceReconnection()
         .build()
 
+    fun dismissProtectionPrompt(): Boolean = protectionPrompt.dismiss()
+
     override fun hasAccess() = developmentPreview || remote.hasAccess()
     override fun hasAccess(scope: PremiumScope) = developmentPreview || remote.hasAccess(scope)
 
@@ -60,6 +83,8 @@ internal class PlayPremiumBilling(
                     lock.withLock {
                         if (!checkoutLaunched) return@withLock
                         checkoutLaunched = false
+                        awaitingProtectionCandidate = false
+                        protectionPrompt.abandonUnidentifiedCheckout()
                         buying = false
                         synchronize(restore = false)
                     }
@@ -92,7 +117,7 @@ internal class PlayPremiumBilling(
                     val purchases = loadOwnedPurchases()
                     val relevant = purchases.filter { PREMIUM_PRODUCT_ID in it.products }
                     if (relevant.isNotEmpty()) {
-                        reconcile(relevant, PurchaseState.Idle, verify = true)
+                        reconcile(relevant, PurchaseState.Idle, verify = true, allowProtectionPrompt = false)
                         return@withLock
                     }
                     val binding = remote.prepare()
@@ -101,8 +126,19 @@ internal class PlayPremiumBilling(
                     ) throw PremiumFailure(PremiumIssue.Unavailable)
                     val params = BillingFlowParams.ProductDetailsParams.newBuilder()
                         .setProductDetails(offer.product).setOfferToken(offer.token).build()
-                    val result = client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
-                        .setObfuscatedAccountId(binding).setProductDetailsParamsList(listOf(params)).build())
+                    awaitingProtectionCandidate = protectionPrompt.begin(binding, System.currentTimeMillis())
+                    val result = try {
+                        client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
+                            .setObfuscatedAccountId(binding).setProductDetailsParamsList(listOf(params)).build())
+                    } catch (failure: Exception) {
+                        awaitingProtectionCandidate = false
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                        throw failure
+                    }
+                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                        awaitingProtectionCandidate = false
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                    }
                     when (result.responseCode) {
                         BillingClient.BillingResponseCode.OK -> {
                             checkoutLaunched = true
@@ -152,16 +188,20 @@ internal class PlayPremiumBilling(
             if (owned?.first?.responseCode == BillingClient.BillingResponseCode.OK) {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val relevant = owned.second.filter { PREMIUM_PRODUCT_ID in it.products }
+                val trackingPurchase = !restore && relevant.any {
+                    !it.isSuspended && it.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                        protectionPrompt.matches(it.purchaseToken)
+                }
                 val shouldVerify = restore || (remote.available &&
                     (lastVerifyAt < 0 || now - lastVerifyAt >= 60_000) &&
-                    (!remote.hasAccess() || relevant.any { !it.isAcknowledged }))
+                    (trackingPurchase || !remote.hasAccess() || relevant.any { !it.isAcknowledged }))
                 val empty = when {
                     restore -> PurchaseState.NothingToRestore
                     state.value.purchase == PurchaseState.Active -> PurchaseState.Expired
                     state.value.purchase in setOf(PurchaseState.Cancelled, PurchaseState.Error, PurchaseState.Expired) -> state.value.purchase
                     else -> PurchaseState.Idle
                 }
-                reconcile(relevant, empty, verify = shouldVerify)
+                reconcile(relevant, empty, verify = shouldVerify, allowProtectionPrompt = !restore)
             } else {
                 update(PurchaseState.Error)
             }
@@ -184,7 +224,9 @@ internal class PlayPremiumBilling(
         }
     }
 
-    private suspend fun reconcile(purchases: List<Purchase>, emptyState: PurchaseState, verify: Boolean) {
+    private suspend fun reconcile(
+        purchases: List<Purchase>, emptyState: PurchaseState, verify: Boolean, allowProtectionPrompt: Boolean = true,
+    ) {
         val records = purchases.filter { PREMIUM_PRODUCT_ID in it.products }
         val relevant = records.filterNot { it.isSuspended }.sortedByDescending { it.purchaseTime }.mapNotNull { purchase ->
             val phase = when (purchase.purchaseState) {
@@ -201,7 +243,11 @@ internal class PlayPremiumBilling(
             }
             resolvePremiumPurchases(relevant, emptyState) { proof ->
                 try {
-                    remote.verify(proof)
+                    remote.verify(proof).also { result ->
+                        if (allowProtectionPrompt && result is PurchaseVerificationResult.Verified &&
+                            result.entitlement.source == EntitlementSource.VerifiedPurchase && result.entitlement.isActive(0)
+                        ) protectionPrompt.verified(proof.token)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

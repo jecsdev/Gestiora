@@ -30,6 +30,8 @@ internal fun premiumAccountControls(context: Context, billing: PlayPremiumBillin
         retry = { action { remote.retryMutation().toUi() } },
         pending = { action { remote.pendingStatus().toUi() } },
         dismissCode = { action { remote.dismissCode(); PremiumActionValue() } },
+        showProtectionPrompt = billing.showProtectionPrompt,
+        dismissProtectionPrompt = billing::dismissProtectionPrompt,
         copy = { value ->
             val clip = ClipData.newPlainText("Gestiora", value)
             clip.description.extras = PersistableBundle().apply {

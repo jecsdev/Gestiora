@@ -33,17 +33,18 @@ class GestioraApplication : Application() {
             modules(CoreDependencyInjection.modules + module {
                 single<Context> { this@GestioraApplication }
                 single { PremiumConfig.fromBuild() }
+                single<PremiumVault> { AndroidPremiumVault(this@GestioraApplication, get<PremiumConfig>().environment) }
                 single {
                     val config = get<PremiumConfig>()
                     val keyStore = AndroidInstallationKeys(config.environment)
                     val integrity = StandardPlayIntegrity(this@GestioraApplication, config.project)
                     val clock = androidPremiumClock(this@GestioraApplication)
                     RemotePremium(config, PremiumApi(premiumHttp(), config.origin, integrity::token),
-                        AndroidPremiumVault(this@GestioraApplication, config.environment), keyStore::get, clock,
+                        get(), keyStore::get, clock,
                         keyStore::replaceInvalidKey)
                 }
                 single<PurchaseVerification> { get<RemotePremium>() }
-                single { PlayPremiumBilling(get(), get(), premiumFeaturePreview) }
+                single { PlayPremiumBilling(get(), get(), premiumFeaturePreview, PremiumProtectionPrompt(get())) }
                 single<BillingRepository> { get<PlayPremiumBilling>() }
                 single<PremiumRepository> { get<PlayPremiumBilling>() }
                 single {

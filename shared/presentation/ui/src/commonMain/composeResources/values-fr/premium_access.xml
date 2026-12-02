@@ -39,4 +39,18 @@
     <string name="billing_expired">L’accès à Premium a expiré ou nécessite une nouvelle vérification.</string>
     <string name="billing_integrity_error">Impossible de vérifier cette installation auprès de Google Play. Vérifiez votre connexion et votre installation depuis Google Play, puis réessayez.</string>
     <string name="reviewer_invalid_code">Ce code de révision est invalide ou expiré.</string>
+    <string name="premium_protection_title">Protégez votre abonnement</string>
+    <string name="premium_protection_description">Enregistrez un code de récupération pour retrouver Premium si vous perdez l’accès à cet appareil.</string>
+    <string name="premium_protect_subscription">Protéger mon abonnement</string>
+    <string name="premium_protection_later">Plus tard</string>
+    <string name="premium_protection_save_failed">Impossible d’enregistrer votre choix. Réessayez.</string>
+    <string name="premium_support_title">Vous avez perdu l’accès à tous vos appareils ?</string>
+    <string name="premium_support_description">Si vous avez perdu votre code de récupération et que vous n’avez plus d’appareil autorisé, l’assistance peut vous aider à gérer votre abonnement. Un reçu seul ne suffit pas à autoriser la récupération. Évitez d’envoyer des codes de récupération ou des données de santé.</string>
+    <string name="premium_support_open_email">Ouvrir la messagerie</string>
+    <string name="premium_support_copy_email">Copier l’adresse</string>
+    <string name="premium_support_email_unavailable">Impossible d’ouvrir une application de messagerie. Vous pouvez copier l’adresse.</string>
+    <string name="premium_support_email_copied">Adresse copiée.</string>
+    <string name="premium_current_device_id">Identifiant de cet appareil</string>
+    <string name="premium_device_id_unavailable">Impossible de charger cet identifiant. Réessayez.</string>
+    <string name="premium_device_id_close">Fermer</string>
 </resources>

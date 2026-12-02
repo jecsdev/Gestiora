@@ -39,4 +39,18 @@
     <string name="billing_expired">Premium access has expired or needs to be verified again.</string>
     <string name="billing_integrity_error">We could not verify this installation with Google Play. Check your connection and your Google Play installation, then try again.</string>
     <string name="reviewer_invalid_code">This review code is invalid or expired.</string>
+    <string name="premium_protection_title">Protect your subscription</string>
+    <string name="premium_protection_description">Save a recovery code so you can recover Premium if you lose access to this device.</string>
+    <string name="premium_protect_subscription">Protect my subscription</string>
+    <string name="premium_protection_later">Later</string>
+    <string name="premium_protection_save_failed">We could not save your choice. Try again.</string>
+    <string name="premium_support_title">Lost access to all your devices?</string>
+    <string name="premium_support_description">If you lost your recovery code and no longer have an authorized device, support can guide you through managing your subscription. A receipt alone cannot authorize recovery. Keep recovery codes and health information out of your message.</string>
+    <string name="premium_support_open_email">Open email</string>
+    <string name="premium_support_copy_email">Copy address</string>
+    <string name="premium_support_email_unavailable">No email app could be opened. You can copy the address.</string>
+    <string name="premium_support_email_copied">Address copied.</string>
+    <string name="premium_current_device_id">This device ID</string>
+    <string name="premium_device_id_unavailable">Could not load this device ID. Try again.</string>
+    <string name="premium_device_id_close">Close</string>
 </resources>

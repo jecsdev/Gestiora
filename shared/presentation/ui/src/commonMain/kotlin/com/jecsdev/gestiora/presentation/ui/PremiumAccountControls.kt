@@ -1,6 +1,7 @@
 package com.jecsdev.gestiora.presentation.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.StateFlow
 
 enum class PremiumActionIssue { Unavailable, Configuration, Integrity, Unauthorized, InvalidCode, Conflict, Expired, Rejected }
 
@@ -30,6 +31,8 @@ class PremiumAccountControls(
     val pending: suspend () -> PremiumActionValue,
     val dismissCode: suspend () -> PremiumActionValue,
     val copy: (String) -> Unit,
+    val showProtectionPrompt: StateFlow<Boolean>? = null,
+    val dismissProtectionPrompt: () -> Boolean = { false },
 )
 
 internal val LocalPremiumAccount = staticCompositionLocalOf<PremiumAccountControls?> { null }

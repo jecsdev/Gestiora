@@ -7,6 +7,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -46,12 +50,46 @@ internal fun ReviewerAccessScreen(onBack: () -> Unit) {
 }
 
 @Composable
+internal fun PremiumProtectionPrompt(onChoice: (protect: Boolean) -> Boolean) {
+    val ui = LocalUiCopy.current
+    var failed by remember { mutableStateOf(false) }
+
+    fun choose(protect: Boolean) {
+        failed = !onChoice(protect)
+    }
+
+    AlertDialog(
+        onDismissRequest = { choose(protect = false) },
+        title = { Text(ui.s(Res.string.premium_protection_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(ui.s(Res.string.premium_protection_description))
+                if (failed) {
+                    Text(ui.s(Res.string.premium_protection_save_failed), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { choose(protect = true) }) {
+                Text(ui.s(Res.string.premium_protect_subscription))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { choose(protect = false) }) {
+                Text(ui.s(Res.string.premium_protection_later))
+            }
+        },
+    )
+}
+
+@Composable
 internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
     val ui = LocalUiCopy.current
     val controls = LocalPremiumAccount.current ?: return
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<PremiumActionValue?>(null) }
-    var installation by remember { mutableStateOf<String?>(null) }
+    var showInstallation by remember { mutableStateOf(false) }
+    var installationResult by remember { mutableStateOf<PremiumActionValue?>(null) }
     var devices by remember { mutableStateOf<List<PremiumDevice>?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
     var challenge by remember { mutableStateOf<String?>(null) }
@@ -64,7 +102,6 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
     fun apply(value: PremiumActionValue, message: String?) {
         result = value
         success = if (value.issue == null) message else null
-        value.installation?.let { installation = it }
         value.devices?.let { devices = it }
         value.code?.let { code = it }
         value.challenge?.let {
@@ -108,6 +145,7 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
     PremiumAccountPage(ui.s(Res.string.premium_recovery), onBack) {
         if (!controls.commercialAvailable) {
             Text(ui.s(Res.string.premium_remote_configuration))
+            PremiumRecoverySupport(controls.copy)
             return@PremiumAccountPage
         }
         Text(ui.s(Res.string.premium_recovery_description))
@@ -132,14 +170,22 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
             RecoveryForm(!busy && !pending) { pairing, credential, replace ->
                 act(ui.s(Res.string.premium_restore_done)) { controls.restore(pairing, credential, replace) }
             }
-            TextButton(enabled = !busy, onClick = { act(operation = controls.installation) }) {
+            TextButton(enabled = !busy, onClick = {
+                installationResult = null
+                showInstallation = true
+                busy = true
+                scope.launch {
+                    try {
+                        installationResult = controls.installation()
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) {
                 Text(ui.s(Res.string.premium_show_device_id))
             }
-            installation?.let { id ->
-                Text(id)
-                TextButton(onClick = { controls.copy(id) }) { Text(ui.s(Res.string.premium_copy)) }
-            }
         }
+        PremiumRecoverySupport(controls.copy)
         EditorialSection(ui.s(Res.string.premium_authorize_device)) {
             var target by remember { mutableStateOf("") }
             OutlinedTextField(target, { target = it.take(43) }, label = { Text(ui.s(Res.string.premium_device_id)) },
@@ -192,6 +238,28 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
             }
         }
     }
+    if (showInstallation) {
+        val id = installationResult?.installation
+        AlertDialog(
+            onDismissRequest = { showInstallation = false },
+            title = { Text(ui.s(Res.string.premium_current_device_id)) },
+            text = {
+                when {
+                    id != null -> Text(id)
+                    installationResult == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else -> Text(ui.s(Res.string.premium_device_id_unavailable))
+                }
+            },
+            confirmButton = {
+                if (id != null) {
+                    TextButton(onClick = { controls.copy(id) }) { Text(ui.s(Res.string.premium_copy)) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInstallation = false }) { Text(ui.s(Res.string.premium_device_id_close)) }
+            },
+        )
+    }
     confirmation?.let { dialog ->
         AlertDialog(onDismissRequest = { confirmation = null }, title = { Text(dialog.title) },
             text = { Text(dialog.description) },
@@ -199,6 +267,43 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
                 Text(ui.s(Res.string.premium_confirm))
             } },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text(ui.s(Res.string.cancel)) } })
+    }
+}
+
+private const val PREMIUM_SUPPORT_EMAIL = "support@jecsdev.com"
+
+@Composable
+private fun PremiumRecoverySupport(copy: (String) -> Unit) {
+    val ui = LocalUiCopy.current
+    val uriHandler = LocalUriHandler.current
+    var mailFailed by remember { mutableStateOf(false) }
+    var addressCopied by remember { mutableStateOf(false) }
+
+    EditorialSection(ui.s(Res.string.premium_support_title)) {
+        Text(ui.s(Res.string.premium_support_description))
+        Text(PREMIUM_SUPPORT_EMAIL, style = MaterialTheme.typography.bodyMedium)
+        Column {
+            TextButton(onClick = {
+                addressCopied = false
+                mailFailed = runCatching { uriHandler.openUri("mailto:$PREMIUM_SUPPORT_EMAIL") }.isFailure
+            }) {
+                Text(ui.s(Res.string.premium_support_open_email))
+            }
+            TextButton(onClick = {
+                copy(PREMIUM_SUPPORT_EMAIL)
+                addressCopied = true
+                mailFailed = false
+            }) {
+                Text(ui.s(Res.string.premium_support_copy_email))
+            }
+        }
+        if (mailFailed || addressCopied) {
+            Text(
+                ui.s(if (mailFailed) Res.string.premium_support_email_unavailable else Res.string.premium_support_email_copied),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = if (mailFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
@@ -210,7 +315,7 @@ private fun RecoveryForm(enabled: Boolean, onRestore: (Boolean, String, String?)
     var pairing by remember { mutableStateOf(false) }
     var credential by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf("") }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = !pairing, enabled = enabled, onClick = { pairing = false; credential = "" },
             label = { Text(ui.s(Res.string.premium_recovery_code)) })
         FilterChip(selected = pairing, enabled = enabled, onClick = { pairing = true; credential = "" },
@@ -262,6 +367,6 @@ private fun PremiumActionFeedback(busy: Boolean, result: PremiumActionValue?, su
     when {
         busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
         message != null -> Text(ui.s(message), color = MaterialTheme.colorScheme.error)
-        success != null -> Text(success, color = MaterialTheme.colorScheme.primary)
+        result != null && success != null -> Text(success, color = MaterialTheme.colorScheme.primary)
     }
 }

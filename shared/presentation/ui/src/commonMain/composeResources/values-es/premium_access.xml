@@ -39,4 +39,18 @@
     <string name="billing_expired">El acceso Premium venció o requiere una nueva verificación.</string>
     <string name="billing_integrity_error">No pudimos verificar esta instalación con Google Play. Revisa tu conexión y tu instalación desde Google Play, e inténtalo de nuevo.</string>
     <string name="reviewer_invalid_code">El código de revisión es inválido o venció.</string>
+    <string name="premium_protection_title">Protege tu suscripción</string>
+    <string name="premium_protection_description">Guarda un código de recuperación para recuperar Premium si pierdes el acceso a este dispositivo.</string>
+    <string name="premium_protect_subscription">Proteger mi suscripción</string>
+    <string name="premium_protection_later">Más tarde</string>
+    <string name="premium_protection_save_failed">No pudimos guardar tu elección. Inténtalo de nuevo.</string>
+    <string name="premium_support_title">¿Perdiste el acceso a todos tus dispositivos?</string>
+    <string name="premium_support_description">Si perdiste tu código de recuperación y ya no tienes un dispositivo autorizado, soporte puede orientarte sobre cómo gestionar tu suscripción. Un recibo por sí solo no autoriza la recuperación. Evita enviar códigos de recuperación o información clínica.</string>
+    <string name="premium_support_open_email">Abrir correo</string>
+    <string name="premium_support_copy_email">Copiar dirección</string>
+    <string name="premium_support_email_unavailable">No se pudo abrir una app de correo. Puedes copiar la dirección.</string>
+    <string name="premium_support_email_copied">Dirección copiada.</string>
+    <string name="premium_current_device_id">ID de este dispositivo</string>
+    <string name="premium_device_id_unavailable">No se pudo obtener el ID de este dispositivo. Inténtalo de nuevo.</string>
+    <string name="premium_device_id_close">Cerrar</string>
 </resources>

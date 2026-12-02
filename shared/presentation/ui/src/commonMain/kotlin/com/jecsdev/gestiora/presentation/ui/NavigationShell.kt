@@ -36,6 +36,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -63,7 +64,7 @@ internal enum class AppDestination(val label: StringResource) {
 
 private enum class DetailRoute {
     Settings, Premium, Plans, PlansFromRecords, History, HistoryFromRecords,
-    Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal, PrivacyPolicy, Review, Recovery, RecoveryFromPlans,
+    Statistics, Report, HistoryReport, HistoryReportFromRecords, Journal, PrivacyPolicy, Review, Recovery, RecoveryWithReturn,
 }
 
 private val protectedPremiumRoutes = mapOf(
@@ -98,7 +99,7 @@ internal fun NavigationShell(
     var notesStatus by retain { mutableStateOf<NoteTaskStatus?>(null) }
     var openConditions by retain { mutableStateOf(false) }
     var detailRoute by retain { mutableStateOf<DetailRoute?>(null) }
-    var recoveryReturn by retain { mutableStateOf(DetailRoute.Plans) }
+    var recoveryReturn by retain { mutableStateOf<DetailRoute?>(null) }
     val account = LocalPremiumAccount.current
     val billing = LocalPremiumBilling.current
     fun has(scope: PremiumScope): Boolean = billing?.hasScope?.invoke(scope) ?: prenatalHistoryPreview
@@ -122,17 +123,31 @@ internal fun NavigationShell(
         ),
     ) { ScrollState(0) }
     val historyScroll = rememberLazyListState()
+    fun openRecovery() {
+        recoveryReturn = detailRoute
+        detailRoute = DetailRoute.RecoveryWithReturn
+    }
     fun closeDetail() {
         detailRoute = when (detailRoute) {
             DetailRoute.Plans, DetailRoute.History, DetailRoute.Statistics, DetailRoute.Report, DetailRoute.Journal -> DetailRoute.Premium
             DetailRoute.HistoryReport -> DetailRoute.History
             DetailRoute.HistoryReportFromRecords -> DetailRoute.HistoryFromRecords
             DetailRoute.Premium, DetailRoute.PrivacyPolicy, DetailRoute.Review, DetailRoute.Recovery -> DetailRoute.Settings
-            DetailRoute.RecoveryFromPlans -> recoveryReturn
+            DetailRoute.RecoveryWithReturn -> recoveryReturn
             DetailRoute.Settings, DetailRoute.PlansFromRecords, DetailRoute.HistoryFromRecords, null -> null
         }
     }
     var catalogOpen by retain { mutableStateOf(false) }
+    val showProtectionPrompt = account?.showProtectionPrompt?.collectAsState()?.value == true
+    if (account != null && showProtectionPrompt && !navigationLocked &&
+        detailRoute != DetailRoute.Recovery && detailRoute != DetailRoute.RecoveryWithReturn
+    ) {
+        PremiumProtectionPrompt { protect ->
+            val dismissed = account.dismissProtectionPrompt()
+            if (dismissed && protect) openRecovery()
+            dismissed
+        }
+    }
     val catalogTransition = updateTransition(catalogOpen, label = "Learning library")
     val showBabyContent = !catalogTransition.currentState && !catalogTransition.targetState && !catalogTransition.isRunning
     ScreenExchange(detailRoute, animate = { from, to -> from in premiumAnimatedRoutes || to in premiumAnimatedRoutes }) { screen ->
@@ -187,7 +202,7 @@ internal fun NavigationShell(
                             onPremiumRecovery = if (account != null) ({ detailRoute = DetailRoute.Recovery }) else null,
                         )
                         DetailRoute.Review -> ReviewerAccessScreen(::closeDetail)
-                        DetailRoute.Recovery, DetailRoute.RecoveryFromPlans -> PremiumRecoveryScreen(::closeDetail)
+                        DetailRoute.Recovery, DetailRoute.RecoveryWithReturn -> PremiumRecoveryScreen(::closeDetail)
                         DetailRoute.PrivacyPolicy -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
                                 ScreenBackButton(::closeDetail)
@@ -209,10 +224,7 @@ internal fun NavigationShell(
                         )
                         DetailRoute.Plans, DetailRoute.PlansFromRecords -> PremiumPlansScreen(
                             onBack = ::closeDetail,
-                            onRecover = if (account != null) ({
-                                recoveryReturn = if (screen == DetailRoute.PlansFromRecords) DetailRoute.PlansFromRecords else DetailRoute.Plans
-                                detailRoute = DetailRoute.RecoveryFromPlans
-                            }) else null,
+                            onRecover = if (account != null) ::openRecovery else null,
                         )
                         DetailRoute.History, DetailRoute.HistoryFromRecords -> PrenatalHistoryRoute(
                             onBack = ::closeDetail,
