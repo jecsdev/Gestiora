@@ -53,7 +53,7 @@ Los scopes cubren registros avanzados, estadísticas, diario, PDF y adjuntos. La
 
 ## Configuración por ambiente
 
-Proporciona los valores en el `gradle.properties` local de Gradle o en CI. Cada propiedad lleva prefijo `gestiora.production.` o `gestiora.sandbox.`. El build incluye únicamente configuración pública.
+En la raíz del proyecto, usa el archivo local ignorado por Git gestiora.properties. Cada variante tiene su prefijo: gestiora.production. para productionRelease, gestiora.licenseTest. para licenseTestRelease y gestiora.debug. para internalDebug. Guarda solo configuración pública, ya que Gradle la incorpora en BuildConfig.
 
 | Propiedad | Valor |
 | --- | --- |
@@ -65,7 +65,7 @@ Proporciona los valores en el `gradle.properties` local de Gradle o en CI. Cada 
 | `remote` | `true` activa el cliente configurado. El valor por defecto es `false` |
 | `checkout` | `true` permite intentar `prepare` con el cliente comercial configurado. El valor por defecto es `false` |
 
-`productionRelease` valida grants de producción y compila sin previews ni mocks. `internalDebug` conserva el package `com.jecsdev.gestiora.debug` y la preview interna de UI. El backend y Play esperan el package `com.jecsdev.gestiora` para pruebas comerciales. La variante opcional `licenseTestRelease` usa ese package, el conjunto sandbox y los entry points sin previews. Solo existe como tarea cuando se pasa `-Pgestiora.enableLicenseTestVariant=true`. Úsala únicamente en el track de pruebas sujeto a license testers.
+`productionRelease` valida grants de producción y compila sin previews ni mocks. `internalDebug` conserva el package `com.jecsdev.gestiora.debug` y la preview interna de UI. El backend y Play esperan el package `com.jecsdev.gestiora` para pruebas comerciales. La variante opcional `licenseTestRelease` usa ese package, el conjunto sandbox y los entry points sin previews. Habilítala para la sincronización de Android Studio con gestiora.enableLicenseTestVariant=true en gestiora.properties. En CLI o CI puedes usar -Pgestiora.enableLicenseTestVariant=true. Las propiedades Gradle tienen prioridad sobre el archivo local. Los valores previos gestiora.sandbox.* sirven de respaldo para ambos perfiles sandbox, salvo checkout en debug, que requiere gestiora.debug.checkout=true. Úsala únicamente en el track de pruebas sujeto a license testers.
 
 ## Validación ejecutada
 

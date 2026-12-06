@@ -1,3 +1,5 @@
+import java.io.StringReader
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -38,9 +40,26 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
-fun com.android.build.api.dsl.ApplicationProductFlavor.premiumBackend(environment: String, defaultOrigin: String) {
-    fun setting(key: String, fallback: String = ""): String =
-        providers.gradleProperty("gestiora.$environment.$key").orElse(fallback).get()
+val gestioraProperties = Properties()
+providers.fileContents(rootProject.layout.projectDirectory.file("gestiora.properties"))
+    .asText.orNull?.let { gestioraProperties.load(StringReader(it)) }
+
+fun gestioraSetting(key: String, legacyKey: String? = null): String? =
+    providers.gradleProperty("gestiora.$key").orNull
+        ?: gestioraProperties.getProperty("gestiora.$key")
+        ?: legacyKey?.let { providers.gradleProperty("gestiora.$it").orNull }
+
+fun com.android.build.api.dsl.ApplicationProductFlavor.premiumBackend(
+    profile: String,
+    environment: String,
+    defaultOrigin: String,
+) {
+    fun setting(key: String, fallback: String = ""): String {
+        val legacyKey = "sandbox.$key".takeIf {
+            environment == "sandbox" && (profile != "debug" || key != "checkout")
+        }
+        return gestioraSetting("$profile.$key", legacyKey) ?: fallback
+    }
 
     fun stringField(name: String, value: String) {
         val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -58,7 +77,7 @@ fun com.android.build.api.dsl.ApplicationProductFlavor.premiumBackend(environmen
     buildConfigField("boolean", "PREMIUM_CHECKOUT", (setting("checkout").toBooleanStrictOrNull() == true).toString())
 }
 
-val enableLicenseTest = providers.gradleProperty("gestiora.enableLicenseTestVariant").orElse("false").map { it == "true" }
+val enableLicenseTest = gestioraSetting("enableLicenseTestVariant") == "true"
 
 android {
     namespace = "com.jecsdev.gestiora"
@@ -80,18 +99,18 @@ android {
     productFlavors {
         create("production") {
             dimension = "distribution"
-            premiumBackend("production", "https://api.gestiora.jecsdev.com")
+            premiumBackend("production", "production", "https://api.gestiora.jecsdev.com")
         }
         create("licenseTest") {
             dimension = "distribution"
             versionNameSuffix = "-license-test"
-            premiumBackend("sandbox", "")
+            premiumBackend("licenseTest", "sandbox", "")
         }
         create("internal") {
             dimension = "distribution"
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            premiumBackend("sandbox", "")
+            premiumBackend("debug", "sandbox", "")
         }
     }
     // Both Play variants have the same package, and both compile the real, preview-free entry points.
@@ -121,7 +140,7 @@ androidComponents {
         val distribution = variant.productFlavors.single { it.first == "distribution" }.second
         variant.enable = when (distribution) {
             "internal" -> variant.buildType == "debug"
-            "licenseTest" -> enableLicenseTest.get() && variant.buildType == "release"
+            "licenseTest" -> enableLicenseTest && variant.buildType == "release"
             else -> variant.buildType == "release"
         }
     }
