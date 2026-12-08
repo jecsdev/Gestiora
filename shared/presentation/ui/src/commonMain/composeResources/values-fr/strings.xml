@@ -329,6 +329,8 @@
     <string name="weeks">Semaines</string>
     <string name="days">Jours</string>
     <string name="today_wk_d">Aujourd'hui : %1$s sem %2$s j</string>
+    <string name="dating_estimate_from_last_period">Calcul basé sur le premier jour de vos dernières règles.</string>
+    <string name="dating_estimate_from_known_due_date">Calcul basé sur la date prévue d’accouchement que vous avez saisie.</string>
     <string name="estimated_due_date_2">Date prévue d'accouchement : %1$s</string>
     <string name="your_saved_dates_will_be_preserved_you_can">Vos dates enregistrées seront conservées. Vous pouvez modifier vos informations personnelles sans les changer.</string>
     <string name="calculations_are_estimates_ultrasound_or_medical_dating_takes">Les calculs sont des estimations. La datation échographique ou médicale est prioritaire.</string>
@@ -404,6 +406,7 @@
     <string name="new_note">Nouvelle note</string>
     <string name="you_haven_t_recorded_any_notes_yet">Aucune note enregistrée pour le moment.</string>
     <string name="no_notes_match_these_filters">Aucune note ne correspond à ces filtres.</string>
+    <string name="clear_date_action">Effacer la date</string>
     <string name="clear_filters">Effacer les filtres</string>
     <string name="follow_up_3">Suivi : %1$s</string>
     <string name="we_couldn_t_delete_the_note_try_again">Impossible de supprimer la note. Réessayez.</string>

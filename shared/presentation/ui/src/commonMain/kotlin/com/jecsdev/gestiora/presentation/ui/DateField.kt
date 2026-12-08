@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -28,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,18 +47,48 @@ internal fun DateField(
     clearable: Boolean = false,
     enabled: Boolean = true,
     initialMonth: String? = null,
+    inlineClearAction: Boolean = false,
     onValueChange: (String) -> Unit,
 ) {
     val ui = LocalUiCopy.current
     var open by remember { mutableStateOf(false) }
-    Column {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+    val showClearAction = clearable && value.isNotEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(if (inlineClearAction) 6.dp else 0.dp)) {
+        if (inlineClearAction && showClearAction) {
+            val clearDescription = ui.s(Res.string.clear_date, label)
+            val clearAction: @Composable () -> Unit = {
+                TextButton(
+                    onClick = { onValueChange("") },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        ui.s(Res.string.clear_date_action),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = clearDescription },
+                    )
+                }
+            }
+            if (LocalDensity.current.fontScale > 1.2f) {
+                Text(label, style = MaterialTheme.typography.labelLarge)
+                clearAction()
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    clearAction()
+                }
+            }
+        } else {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
         OutlinedButton(onClick = { open = true }, enabled = enabled, colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics {
             contentDescription = ui.s(Res.string.date_field_accessibility, label, if (value.isEmpty()) ui.s(Res.string.select_date) else dateLabel(ui, value, expanded = true))
         }) {
             Text(if (value.isEmpty()) ui.s(Res.string.select_date) else dateLabel(ui, value), modifier = Modifier.clearAndSetSemantics { })
         }
-        if (clearable && value.isNotEmpty()) {
+        if (showClearAction && !inlineClearAction) {
             TextButton(onClick = { onValueChange("") }, enabled = enabled) { Text(ui.s(Res.string.clear_date, label)) }
         }
     }

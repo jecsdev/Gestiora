@@ -329,6 +329,8 @@
     <string name="weeks">Weeks</string>
     <string name="days">Days</string>
     <string name="today_wk_d">Today: %1$s wk %2$s d</string>
+    <string name="dating_estimate_from_last_period">Based on the first day of your last period.</string>
+    <string name="dating_estimate_from_known_due_date">Based on the due date you entered.</string>
     <string name="estimated_due_date_2">Estimated due date: %1$s</string>
     <string name="your_saved_dates_will_be_preserved_you_can">Your saved dates will be preserved. You can update personal details without changing them.</string>
     <string name="calculations_are_estimates_ultrasound_or_medical_dating_takes">Calculations are estimates. Ultrasound or medical dating takes priority.</string>
@@ -404,6 +406,7 @@
     <string name="new_note">New note</string>
     <string name="you_haven_t_recorded_any_notes_yet">You haven't recorded any notes yet.</string>
     <string name="no_notes_match_these_filters">No notes match these filters.</string>
+    <string name="clear_date_action">Clear date</string>
     <string name="clear_filters">Clear filters</string>
     <string name="follow_up_3">Follow-up: %1$s</string>
     <string name="we_couldn_t_delete_the_note_try_again">We couldn't delete the note. Try again.</string>
