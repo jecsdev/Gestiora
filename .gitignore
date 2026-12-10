@@ -21,3 +21,5 @@ node_modules/
 *.md
 !/README.md
 !/docs/BACKEND_INTEGRATION_STATUS.md
+/androidApp/licenseTest/release/androidApp-licenseTest-release.aab
+/androidApp/production/release/androidApp-production-release.aab

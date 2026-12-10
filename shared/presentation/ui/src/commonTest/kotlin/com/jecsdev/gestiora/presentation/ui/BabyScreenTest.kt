@@ -17,6 +17,19 @@ class BabyScreenTest {
     }
 
     @Test
+    fun everyStageHasItsOwnComparisonAndMilestoneIllustrations() {
+        val stages = (4..40).map(::babyStage).distinct()
+        val comparisons = stages.map { it.sizeIllustration }
+        val milestones = stages.flatMap {
+            assertEquals(3, it.milestones.size)
+            it.milestones.map(BabyMilestone::illustration)
+        }
+
+        assertEquals(9, comparisons.size)
+        assertEquals(36, (comparisons + milestones).toSet().size)
+    }
+
+    @Test
     fun artworkUsesClosestEarlierReference() {
         assertEquals(4, babyReferenceWeek(0))
         assertEquals(4, babyReferenceWeek(7))

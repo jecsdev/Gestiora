@@ -1,7 +1,9 @@
 package com.jecsdev.gestiora.presentation.ui
 
 import gestiora.shared.presentation.ui.generated.resources.*
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -13,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +33,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,18 +64,116 @@ import com.jecsdev.gestiora.presentation.viewmodels.ProfileViewModel
 import com.jecsdev.gestiora.presentation.viewmodels.EducationViewModel
 import org.koin.compose.koinInject
 
-internal data class BabyStage(val from: Int, val size: StringResource, val text: StringResource, val milestones: List<StringResource>)
+internal data class BabyMilestone(val label: StringResource, val illustration: DrawableResource)
+
+internal data class BabyStage(
+    val from: Int,
+    val size: StringResource,
+    val sizeIllustration: DrawableResource,
+    val text: StringResource,
+    val milestones: List<BabyMilestone>,
+)
 
 private val stages = listOf(
-    BabyStage(0, Res.string.a_poppy_seed, Res.string.early_structures_form_and_neural_tube_development_begins, listOf(Res.string.implantation, Res.string.neural_tube_formation_begins, Res.string.the_primitive_heart_forms)),
-    BabyStage(8, Res.string.a_raspberry, Res.string.fingers_facial_features_and_major_organs_develop, listOf(Res.string.developing_fingers, Res.string.spontaneous_movements, Res.string.developing_organs)),
-    BabyStage(12, Res.string.a_lime, Res.string.the_main_structures_continue_to_develop, listOf(Res.string.early_reflexes, Res.string.developing_nails, Res.string.end_of_the_first_trimester)),
-    BabyStage(16, Res.string.an_avocado, Res.string.muscles_strengthen_and_the_baby_may_respond_to, listOf(Res.string.coordinated_movements, Res.string.hardening_skeleton, Res.string.developing_hearing)),
-    BabyStage(20, Res.string.a_banana, Res.string.many_people_begin_to_notice_movements_more_clearly, listOf(Res.string.sleep_cycles, Res.string.protective_vernix, Res.string.noticeable_movements)),
-    BabyStage(24, Res.string.an_ear_of_corn, Res.string.the_lungs_and_brain_continue_to_mature_rapidly, listOf(Res.string.responds_to_sounds, Res.string.developing_lungs, Res.string.gaining_body_fat)),
-    BabyStage(28, Res.string.an_eggplant, Res.string.the_baby_can_open_and_close_their_eyes, listOf(Res.string.opens_eyes, Res.string.brain_growth, Res.string.start_of_the_third_trimester)),
-    BabyStage(32, Res.string.a_small_pumpkin, Res.string.the_baby_accumulates_fat_and_practises_breathing_movements, listOf(Res.string.complete_nails, Res.string.firmer_bones, Res.string.changing_position)),
-    BabyStage(36, Res.string.a_romaine_lettuce, Res.string.the_baby_continues_to_gain_weight_and_prepare, listOf(Res.string.lung_maturation, Res.string.movements_continue_until_birth, Res.string.final_preparations)),
+    BabyStage(
+        from = 0,
+        size = Res.string.a_poppy_seed,
+        sizeIllustration = Res.drawable.baby_size_poppy_seed,
+        text = Res.string.early_structures_form_and_neural_tube_development_begins,
+        milestones = listOf(
+            BabyMilestone(Res.string.implantation, Res.drawable.baby_milestone_implantation),
+            BabyMilestone(Res.string.neural_tube_formation_begins, Res.drawable.baby_milestone_neural_tube),
+            BabyMilestone(Res.string.the_primitive_heart_forms, Res.drawable.baby_milestone_primitive_heart),
+        ),
+    ),
+    BabyStage(
+        from = 8,
+        size = Res.string.a_raspberry,
+        sizeIllustration = Res.drawable.baby_size_raspberry,
+        text = Res.string.fingers_facial_features_and_major_organs_develop,
+        milestones = listOf(
+            BabyMilestone(Res.string.developing_fingers, Res.drawable.baby_milestone_developing_fingers),
+            BabyMilestone(Res.string.spontaneous_movements, Res.drawable.baby_milestone_spontaneous_movements),
+            BabyMilestone(Res.string.developing_organs, Res.drawable.baby_milestone_developing_organs),
+        ),
+    ),
+    BabyStage(
+        from = 12,
+        size = Res.string.a_lime,
+        sizeIllustration = Res.drawable.baby_size_lime,
+        text = Res.string.the_main_structures_continue_to_develop,
+        milestones = listOf(
+            BabyMilestone(Res.string.early_reflexes, Res.drawable.baby_milestone_early_reflexes),
+            BabyMilestone(Res.string.developing_nails, Res.drawable.baby_milestone_developing_nails),
+            BabyMilestone(Res.string.end_of_the_first_trimester, Res.drawable.baby_milestone_first_trimester_end),
+        ),
+    ),
+    BabyStage(
+        from = 16,
+        size = Res.string.an_avocado,
+        sizeIllustration = Res.drawable.baby_size_avocado,
+        text = Res.string.muscles_strengthen_and_the_baby_may_respond_to,
+        milestones = listOf(
+            BabyMilestone(Res.string.coordinated_movements, Res.drawable.baby_milestone_coordinated_movements),
+            BabyMilestone(Res.string.hardening_skeleton, Res.drawable.baby_milestone_hardening_skeleton),
+            BabyMilestone(Res.string.developing_hearing, Res.drawable.baby_milestone_developing_hearing),
+        ),
+    ),
+    BabyStage(
+        from = 20,
+        size = Res.string.a_banana,
+        sizeIllustration = Res.drawable.baby_size_banana,
+        text = Res.string.many_people_begin_to_notice_movements_more_clearly,
+        milestones = listOf(
+            BabyMilestone(Res.string.sleep_cycles, Res.drawable.baby_milestone_sleep_cycles),
+            BabyMilestone(Res.string.protective_vernix, Res.drawable.baby_milestone_protective_vernix),
+            BabyMilestone(Res.string.noticeable_movements, Res.drawable.baby_milestone_noticeable_movements),
+        ),
+    ),
+    BabyStage(
+        from = 24,
+        size = Res.string.an_ear_of_corn,
+        sizeIllustration = Res.drawable.baby_size_corn,
+        text = Res.string.the_lungs_and_brain_continue_to_mature_rapidly,
+        milestones = listOf(
+            BabyMilestone(Res.string.responds_to_sounds, Res.drawable.baby_milestone_responds_to_sounds),
+            BabyMilestone(Res.string.developing_lungs, Res.drawable.baby_milestone_developing_lungs),
+            BabyMilestone(Res.string.gaining_body_fat, Res.drawable.baby_milestone_gaining_body_fat),
+        ),
+    ),
+    BabyStage(
+        from = 28,
+        size = Res.string.an_eggplant,
+        sizeIllustration = Res.drawable.baby_size_eggplant,
+        text = Res.string.the_baby_can_open_and_close_their_eyes,
+        milestones = listOf(
+            BabyMilestone(Res.string.opens_eyes, Res.drawable.baby_milestone_opens_eyes),
+            BabyMilestone(Res.string.brain_growth, Res.drawable.baby_milestone_brain_growth),
+            BabyMilestone(Res.string.start_of_the_third_trimester, Res.drawable.baby_milestone_third_trimester_start),
+        ),
+    ),
+    BabyStage(
+        from = 32,
+        size = Res.string.a_small_pumpkin,
+        sizeIllustration = Res.drawable.baby_size_pumpkin,
+        text = Res.string.the_baby_accumulates_fat_and_practises_breathing_movements,
+        milestones = listOf(
+            BabyMilestone(Res.string.complete_nails, Res.drawable.baby_milestone_complete_nails),
+            BabyMilestone(Res.string.firmer_bones, Res.drawable.baby_milestone_firmer_bones),
+            BabyMilestone(Res.string.changing_position, Res.drawable.baby_milestone_changing_position),
+        ),
+    ),
+    BabyStage(
+        from = 36,
+        size = Res.string.a_romaine_lettuce,
+        sizeIllustration = Res.drawable.baby_size_romaine,
+        text = Res.string.the_baby_continues_to_gain_weight_and_prepare,
+        milestones = listOf(
+            BabyMilestone(Res.string.lung_maturation, Res.drawable.baby_milestone_lung_maturation),
+            BabyMilestone(Res.string.movements_continue_until_birth, Res.drawable.baby_milestone_ongoing_movements),
+            BabyMilestone(Res.string.final_preparations, Res.drawable.baby_milestone_final_preparations),
+        ),
+    ),
 )
 
 internal fun babyStage(week: Int): BabyStage = stages.last { week.coerceIn(4, 40) >= it.from }
@@ -172,17 +272,30 @@ private fun BabyScreenContent(
         EditorialRecordCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(ui.s(Res.string.approximate_development), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Image(
+                    painter = painterResource(stage.sizeIllustration),
+                    contentDescription = null,
+                    modifier = Modifier.size(104.dp),
+                )
                 Text(ui.s(Res.string.about_the_size_of, ui.s(stage.size)), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             }
         }
         EditorialSection(ui.s(Res.string.small_big_milestones)) {
             Text(ui.s(stage.text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            stage.milestones.forEachIndexed { index, milestone ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("0${index + 1}", color = MaterialTheme.colorScheme.primary)
-                    Text(ui.s(milestone), style = MaterialTheme.typography.bodyMedium)
+            stage.milestones.forEach { milestone ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(milestone.illustration),
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Text(ui.s(milestone.label), style = MaterialTheme.typography.bodyMedium)
                 }
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             }
         }
         OutlinedButton(onClick = onCatalogOpen, modifier = Modifier.fillMaxWidth()) {
