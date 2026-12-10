@@ -140,8 +140,7 @@ internal class AndroidReminderScheduler(private val context: Context) {
             return if (customized) LEGACY_CHANNEL else CHANNEL
         }
         fun appNotificationsEnabled(context: Context): Boolean {
-            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
-            return context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            return !(Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         }
         fun notificationsEnabled(context: Context): Boolean {
             val manager = context.getSystemService(NotificationManager::class.java)
