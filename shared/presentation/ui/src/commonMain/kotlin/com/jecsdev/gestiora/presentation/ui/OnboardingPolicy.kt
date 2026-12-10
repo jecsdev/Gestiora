@@ -14,6 +14,28 @@ internal fun onboardingBackAction(step: Int, editingProfile: Boolean, saving: Bo
     else -> OnboardingBackAction.SYSTEM
 }
 
+internal fun pregnancyDateRange(today: String, allowFuture: Boolean = false): ClosedRange<String> =
+    pregnancyMonthOffset(today, -9)..(if (allowFuture) pregnancyMonthOffset(today, 9) else today)
+
+private fun pregnancyMonthOffset(date: String, months: Int): String {
+    val month = requireNotNull(shiftCalendarMonth(date.take(7), months))
+    val lastDay = calendarMonthDays(month).filterNotNull().last { it.startsWith(month) }
+    return minOf(month + date.drop(7), lastDay)
+}
+
+internal fun pregnancyDatesWithinRange(draft: PregnancyDating, original: PregnancyDating?, today: String): Boolean {
+    val previous = original?.takeIf { it.method == draft.method }
+    fun allowed(date: String?, saved: String?, allowFuture: Boolean = false): Boolean =
+        date == null || date == saved ||
+            (isoToUtcMillis(date) != null && date in pregnancyDateRange(today, allowFuture))
+
+    return when (draft.method) {
+        DatingMethod.FUM -> allowed(draft.lmp, previous?.lmp) &&
+            allowed(draft.dueDate, previous?.dueDate, allowFuture = true)
+        else -> allowed(draft.referenceDate, previous?.referenceDate)
+    }
+}
+
 /** Personal edits must not force a change to historical pregnancy dates. */
 internal fun profileDatingToSave(draft: PregnancyDating, original: PregnancyDating?, ongoing: Boolean): PregnancyDating? {
     val unchanged = original != null && draft.method == original.method && when (draft.method) {

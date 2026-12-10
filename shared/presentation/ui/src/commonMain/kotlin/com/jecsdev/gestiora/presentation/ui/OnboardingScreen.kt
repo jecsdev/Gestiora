@@ -120,11 +120,14 @@ fun OnboardingScreen(
         referenceWeeks = referenceWeeks.toIntOrNull().takeIf { method != DatingMethod.FUM },
         referenceDays = referenceDays.toIntOrNull().takeIf { method != DatingMethod.FUM },
     )
+    val today = todayIsoDate()
+    val pastPregnancyDates = pregnancyDateRange(today)
     val weeks = referenceWeeks.toIntOrNull()
     val days = referenceDays.toIntOrNull()
     val validReference = method == DatingMethod.FUM ||
-        (referenceDate.isNotBlank() && referenceDate <= todayIsoDate() && weeks != null && weeks in 0..42 && days != null && days in 0..6)
-    val age = if (validReference) viewModel.preview(dating, todayIsoDate()) else null
+        (referenceDate.isNotBlank() && referenceDate <= today && weeks != null && weeks in 0..42 && days != null && days in 0..6)
+    val datesWithinRange = pregnancyDatesWithinRange(dating, initialProfile?.dating, today)
+    val age = if (validReference && datesWithinRange) viewModel.preview(dating, today) else null
 
     val datingToSave = profileDatingToSave(dating, initialProfile?.dating, validReference && age != null)
 
@@ -198,22 +201,27 @@ fun OnboardingScreen(
                     DateField(
                         ui.s(Res.string.first_day_of_your_last_menstrual_period),
                         lmp,
-                        maxDate = todayIsoDate(),
+                        dateRange = pastPregnancyDates,
                         clearable = true,
                         inlineClearAction = true,
+                        confirmClear = true,
                     ) { lmp = it }
                     DateField(
                         ui.s(Res.string.estimated_due_date_if_known),
                         dueDate,
+                        dateRange = pregnancyDateRange(today, allowFuture = true),
                         clearable = true,
                         inlineClearAction = true,
+                        confirmClear = true,
                     ) { dueDate = it }
                 } else {
                     DateField(
                         ui.s(Res.string.date_established),
                         referenceDate,
-                        maxDate = todayIsoDate(),
+                        dateRange = pastPregnancyDates,
+                        clearable = true,
                         inlineClearAction = true,
+                        confirmClear = true,
                     ) { referenceDate = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PastelTextField(referenceWeeks, { referenceWeeks = it }, label = { Text(ui.s(Res.string.weeks)) }, modifier = Modifier.weight(1f), singleLine = true)
@@ -273,6 +281,7 @@ fun OnboardingScreen(
                     val submitToday = todayIsoDate()
                     val submittedDating = profileDatingToSave(dating, initialProfile?.dating,
                         validReference && (method == DatingMethod.FUM || referenceDate <= submitToday) &&
+                            pregnancyDatesWithinRange(dating, initialProfile?.dating, submitToday) &&
                             viewModel.preview(dating, submitToday) != null)
                     if (submittedDating == null) { step = 2; error = Res.string.check_the_pregnancy_dates_before_saving }
                     else onSave(PregnancyProfile(motherName.trim().ifEmpty { null }, babyName.trim().ifEmpty { null }, country, initialProfile?.language ?: deviceLanguage, submittedDating))

@@ -407,6 +407,7 @@
     <string name="you_haven_t_recorded_any_notes_yet">You haven't recorded any notes yet.</string>
     <string name="no_notes_match_these_filters">No notes match these filters.</string>
     <string name="clear_date_action">Clear date</string>
+    <string name="confirm_clear_pregnancy_date">Are you sure you want to clear the date %1$s?</string>
     <string name="clear_filters">Clear filters</string>
     <string name="follow_up_3">Follow-up: %1$s</string>
     <string name="we_couldn_t_delete_the_note_try_again">We couldn't delete the note. Try again.</string>

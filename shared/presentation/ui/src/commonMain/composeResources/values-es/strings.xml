@@ -407,6 +407,7 @@
     <string name="you_haven_t_recorded_any_notes_yet">Aún no tienes notas registradas.</string>
     <string name="no_notes_match_these_filters">No hay notas que coincidan con estos filtros.</string>
     <string name="clear_date_action">Borrar fecha</string>
+    <string name="confirm_clear_pregnancy_date">¿Seguro que quieres borrar la fecha del %1$s?</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="follow_up_3">Seguimiento: %1$s</string>
     <string name="we_couldn_t_delete_the_note_try_again">No pudimos eliminar la nota. Inténtalo de nuevo.</string>

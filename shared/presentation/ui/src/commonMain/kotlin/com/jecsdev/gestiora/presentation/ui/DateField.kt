@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,22 +44,27 @@ import androidx.compose.ui.window.DialogProperties
 internal fun DateField(
     label: String,
     value: String,
-    maxDate: String? = null,
+    dateRange: ClosedRange<String>? = null,
     clearable: Boolean = false,
     enabled: Boolean = true,
     initialMonth: String? = null,
     inlineClearAction: Boolean = false,
+    confirmClear: Boolean = false,
     onValueChange: (String) -> Unit,
 ) {
     val ui = LocalUiCopy.current
     var open by remember { mutableStateOf(false) }
+    var clearPending by remember(value) { mutableStateOf(false) }
+    val requestClear = {
+        if (confirmClear) clearPending = true else onValueChange("")
+    }
     val showClearAction = clearable && value.isNotEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(if (inlineClearAction) 6.dp else 0.dp)) {
         if (inlineClearAction && showClearAction) {
             val clearDescription = ui.s(Res.string.clear_date, label)
             val clearAction: @Composable () -> Unit = {
                 TextButton(
-                    onClick = { onValueChange("") },
+                    onClick = requestClear,
                     enabled = enabled,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
@@ -89,13 +95,34 @@ internal fun DateField(
             Text(if (value.isEmpty()) ui.s(Res.string.select_date) else dateLabel(ui, value), modifier = Modifier.clearAndSetSemantics { })
         }
         if (showClearAction && !inlineClearAction) {
-            TextButton(onClick = { onValueChange("") }, enabled = enabled) { Text(ui.s(Res.string.clear_date, label)) }
+            TextButton(onClick = requestClear, enabled = enabled) { Text(ui.s(Res.string.clear_date, label)) }
         }
+    }
+    if (clearPending && showClearAction) {
+        AlertDialog(
+            onDismissRequest = { clearPending = false },
+            title = { Text(ui.s(Res.string.clear_date_action)) },
+            text = {
+                Text(ui.s(Res.string.confirm_clear_pregnancy_date, dateLabel(ui, value, expanded = true)))
+            },
+            dismissButton = {
+                TextButton(onClick = { clearPending = false }) { Text(ui.s(Res.string.cancel)) }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = enabled,
+                    onClick = {
+                        clearPending = false
+                        onValueChange("")
+                    },
+                ) { Text(ui.s(Res.string.clear_date_action), color = MaterialTheme.colorScheme.error) }
+            },
+        )
     }
     if (open) {
         DateSelectionDialog(
             value = value,
-            maxDate = maxDate,
+            dateRange = dateRange,
             initialMonth = initialMonth,
             onDismiss = { open = false },
             onConfirm = {
@@ -109,35 +136,37 @@ internal fun DateField(
 @Composable
 private fun DateSelectionDialog(
     value: String,
-    maxDate: String?,
+    dateRange: ClosedRange<String>?,
     initialMonth: String?,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        DateSelectionContent(value, maxDate, initialMonth, todayIsoDate(), onDismiss, onConfirm)
+        DateSelectionContent(value, dateRange, initialMonth, todayIsoDate(), onDismiss, onConfirm)
     }
 }
 
 @Composable
 private fun DateSelectionContent(
     value: String,
-    maxDate: String?,
+    dateRange: ClosedRange<String>?,
     initialMonth: String?,
     today: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
     val ui = LocalUiCopy.current
-    val maximum = maxDate?.takeIf { isoToUtcMillis(it) != null }
-    val startingDate = value.takeIf { isoToUtcMillis(it) != null && (maximum == null || it <= maximum) }
-    val startingMonth = startingDate?.take(7)
+    val startingDate = value.takeIf { isoToUtcMillis(it) != null && (dateRange == null || it in dateRange) }
+    val requestedMonth = startingDate?.take(7)
         ?: initialMonth?.takeIf { isoToUtcMillis("$it-01") != null }
         ?: today.take(7)
-    val years = listOfNotNull(startingMonth.take(4).toIntOrNull(), maximum?.take(4)?.toIntOrNull(), today.take(4).toIntOrNull())
-    val yearRange = minOf(1900, years.min())..maxOf(2100, years.max())
-    var selectedDate by remember { mutableStateOf(startingDate.orEmpty()) }
-    var month by remember { mutableStateOf(startingMonth) }
+    val firstMonth = dateRange?.start?.take(7) ?: minOf("1900-01", requestedMonth, today.take(7))
+    val lastMonth = dateRange?.endInclusive?.take(7) ?: maxOf("2100-12", requestedMonth, today.take(7))
+    val yearRange = firstMonth.take(4).toInt()..lastMonth.take(4).toInt()
+    var selectedDate by remember(startingDate) { mutableStateOf(startingDate.orEmpty()) }
+    var month by remember(requestedMonth, firstMonth, lastMonth) {
+        mutableStateOf(requestedMonth.coerceIn(firstMonth, lastMonth))
+    }
     var choosingYear by remember { mutableStateOf(false) }
     Box(contentAlignment = Alignment.Center) {
         CalendarCard(
@@ -155,7 +184,8 @@ private fun DateSelectionContent(
                         items(yearRange.last - yearRange.first + 1) { index ->
                             val year = yearRange.first + index
                             TextButton(onClick = {
-                                month = year.toString().padStart(4, '0') + month.drop(4)
+                                val requested = year.toString().padStart(4, '0') + month.drop(4)
+                                month = requested.coerceIn(firstMonth, lastMonth)
                                 choosingYear = false
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text(year.toString())
@@ -173,7 +203,7 @@ private fun DateSelectionContent(
                             onMonthChange = { month = it },
                             onDateSelect = { selectedDate = it; month = it.take(7) },
                             yearRange = yearRange,
-                            maxDate = maximum,
+                            dateRange = dateRange,
                             onChooseYear = { choosingYear = true },
                         )
                     }
@@ -190,7 +220,7 @@ private fun DateSelectionContent(
                     TextButton(onClick = onDismiss) { Text(ui.s(Res.string.cancel)) }
                     GradientButton(
                         onClick = { onConfirm(selectedDate) },
-                        enabled = selectedDate.isNotEmpty() && (maximum == null || selectedDate <= maximum),
+                        enabled = selectedDate.isNotEmpty() && (dateRange == null || selectedDate in dateRange),
                     ) { Text(ui.s(Res.string.ok)) }
                 }
             }
@@ -214,7 +244,7 @@ private fun DateSelectionCompactPreview() {
 private fun DateSelectionPreview(dark: Boolean, value: String) {
     PreviewContent(dark) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            DateSelectionContent(value, "2026-08-23", "2026-08", "2026-08-23", {}, {})
+            DateSelectionContent(value, pregnancyDateRange("2026-08-23"), "2026-08", "2026-08-23", {}, {})
         }
     }
 }
