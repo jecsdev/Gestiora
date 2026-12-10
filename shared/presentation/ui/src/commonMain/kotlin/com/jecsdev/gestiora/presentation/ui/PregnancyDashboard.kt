@@ -2,7 +2,6 @@ package com.jecsdev.gestiora.presentation.ui
 
 import gestiora.shared.presentation.ui.generated.resources.*
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
@@ -244,6 +243,7 @@ private fun AppointmentPreview(appointment: Appointment, onClick: () -> Unit) {
 private fun PregnancyWeekIllustration(age: PregnancyAge) {
     val ui = LocalUiCopy.current
     val fontScale = LocalDensity.current.fontScale
+    val referenceWeek = babyReferenceWeek(age.weeks)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stacked = maxWidth < 270.dp || fontScale > 1.2f
         val summary: @Composable () -> Unit = {
@@ -254,10 +254,12 @@ private fun PregnancyWeekIllustration(age: PregnancyAge) {
         }
         val illustration: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(if (stacked) 160.dp else 124.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f), CircleShape), contentAlignment = Alignment.Center) {
-                    BabyIllustration(age.weeks, Modifier.size(if (stacked) 152.dp else 116.dp))
-                }
-                Text(ui.s(Res.string.reference_week, babyReferenceWeek(age.weeks)), style = MaterialTheme.typography.labelSmall)
+                AnimatedBabyIllustration(
+                    referenceWeek = referenceWeek,
+                    modifier = Modifier.size(if (stacked) 160.dp else 124.dp),
+                    artworkPadding = 4.dp,
+                )
+                Text(ui.s(Res.string.reference_week, referenceWeek), style = MaterialTheme.typography.labelSmall)
             }
         }
         if (stacked) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

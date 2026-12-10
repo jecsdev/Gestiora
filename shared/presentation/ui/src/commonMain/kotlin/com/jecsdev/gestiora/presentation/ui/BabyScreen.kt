@@ -17,17 +17,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -248,10 +245,7 @@ private fun BabyScreenContent(
                         pointsRight = true,
                     )
                 }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(240.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.32f), CircleShape))
-                    BabyIllustration(week, Modifier.fillMaxWidth().heightIn(max = 280.dp))
-                }
+                AnimatedBabyIllustration(referenceWeek, Modifier.fillMaxWidth().height(280.dp))
                 Text(ui.s(Res.string.illustrative_reference_stage_week_does_not_represent_exact, referenceWeek), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                 PastelStepSlider(
                     value = week,
@@ -306,7 +300,7 @@ private fun BabyScreenContent(
     }
 }
 
-@Preview(name = "My baby · exploring week 17", widthDp = 384, heightDp = 850, locale = "en")
+@Preview(widthDp = 384, heightDp = 850, locale = "en")
 @Composable
 private fun BabyScreenPreview() {
     PreviewContent(dark = true) {
