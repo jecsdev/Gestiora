@@ -1,49 +1,46 @@
 package com.jecsdev.gestiora.billing
 
-import com.jecsdev.gestiora.domain.repository.EntitlementSource
-import com.jecsdev.gestiora.domain.repository.PREMIUM_PRODUCT_ID
-import com.jecsdev.gestiora.domain.repository.PremiumEntitlement
-import com.jecsdev.gestiora.domain.repository.PurchaseProof
-import com.jecsdev.gestiora.domain.repository.PurchaseState
-import com.jecsdev.gestiora.domain.repository.PurchaseVerificationResult
+import com.jecsdev.gestiora.domain.repository.*
 
-internal data class SubscriptionPurchase(
-    val token: String,
-    val phase: Phase,
-    val acknowledged: Boolean,
-) {
+internal data class SubscriptionPurchase(val token: String, val phase: Phase) {
     enum class Phase { Purchased, Pending }
 }
-
-internal data class PurchaseResolution(
-    val state: PurchaseState,
-    val entitlement: PremiumEntitlement? = null,
-    val acknowledgementToken: String? = null,
-)
 
 internal suspend fun resolvePremiumPurchases(
     purchases: List<SubscriptionPurchase>,
     emptyState: PurchaseState,
     verify: suspend (PurchaseProof) -> PurchaseVerificationResult,
-): PurchaseResolution {
-    var status = emptyState
+): PurchaseState {
     val completed = purchases.filter { it.phase == SubscriptionPurchase.Phase.Purchased }.distinctBy { it.token }
+    var status = emptyState
+    val pending = purchases.any { it.phase == SubscriptionPurchase.Phase.Pending }
     for (purchase in completed) {
-        when (val result = verify(PurchaseProof(PREMIUM_PRODUCT_ID, purchase.token))) {
+        val candidate = when (val result = verify(PurchaseProof(PREMIUM_PRODUCT_ID, purchase.token))) {
             is PurchaseVerificationResult.Verified -> {
-                val entitlement = result.entitlement
-                if (entitlement.source == EntitlementSource.VerifiedPurchase && entitlement.isActive(0)) {
-                    return PurchaseResolution(PurchaseState.Active, entitlement,
-                        purchase.token.takeUnless { purchase.acknowledged })
+                if (result.entitlement.source == EntitlementSource.VerifiedPurchase && result.entitlement.isActive(0)) {
+                    return if (pending) PurchaseState.Pending else PurchaseState.Active
                 }
-                status = PurchaseState.Rejected
+                PurchaseState.Rejected
             }
-            PurchaseVerificationResult.Rejected -> status = PurchaseState.Rejected
-            PurchaseVerificationResult.Unavailable -> status = PurchaseState.VerificationUnavailable
+            PurchaseVerificationResult.Rejected -> PurchaseState.Rejected
+            PurchaseVerificationResult.Unavailable -> PurchaseState.VerificationUnavailable
+            PurchaseVerificationResult.RestoreRequired -> PurchaseState.RestoreRequired
+            PurchaseVerificationResult.Expired -> PurchaseState.Expired
+            PurchaseVerificationResult.IntegrityError -> PurchaseState.IntegrityError
         }
+        if (priority(candidate) > priority(status)) status = candidate
     }
-    if (completed.isEmpty() && purchases.any { it.phase == SubscriptionPurchase.Phase.Pending }) {
-        status = PurchaseState.Pending
-    }
-    return PurchaseResolution(status)
+    if (pending &&
+        (completed.isEmpty() || status == PurchaseState.Expired)
+    ) return PurchaseState.Pending
+    return status
+}
+
+private fun priority(state: PurchaseState): Int = when (state) {
+    PurchaseState.VerificationUnavailable -> 5
+    PurchaseState.IntegrityError -> 4
+    PurchaseState.RestoreRequired -> 3
+    PurchaseState.Rejected -> 2
+    PurchaseState.Expired -> 1
+    else -> 0
 }

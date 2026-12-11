@@ -120,11 +120,14 @@ fun OnboardingScreen(
         referenceWeeks = referenceWeeks.toIntOrNull().takeIf { method != DatingMethod.FUM },
         referenceDays = referenceDays.toIntOrNull().takeIf { method != DatingMethod.FUM },
     )
+    val today = todayIsoDate()
+    val pastPregnancyDates = pregnancyDateRange(today)
     val weeks = referenceWeeks.toIntOrNull()
     val days = referenceDays.toIntOrNull()
     val validReference = method == DatingMethod.FUM ||
-        (referenceDate.isNotBlank() && referenceDate <= todayIsoDate() && weeks != null && weeks in 0..42 && days != null && days in 0..6)
-    val age = if (validReference) viewModel.preview(dating, todayIsoDate()) else null
+        (referenceDate.isNotBlank() && referenceDate <= today && weeks != null && weeks in 0..42 && days != null && days in 0..6)
+    val datesWithinRange = pregnancyDatesWithinRange(dating, initialProfile?.dating, today)
+    val age = if (validReference && datesWithinRange) viewModel.preview(dating, today) else null
 
     val datingToSave = profileDatingToSave(dating, initialProfile?.dating, validReference && age != null)
 
@@ -180,35 +183,83 @@ fun OnboardingScreen(
             }
             2 -> {
                 EditorialHeader(ui.s(Res.string.pregnancy_dates))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         DatingMethod.FUM to ui.s(Res.string.last_menstrual_period),
                         DatingMethod.ULTRASOUND to ui.s(Res.string.ultrasound),
                         DatingMethod.MEDICAL to ui.s(Res.string.medical_adjustment),
                     ).forEach { (value, label) ->
-                        FilterChip(selected = method == value, onClick = { method = value; error = null }, label = { Text(label) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp))
+                        FilterChip(
+                            selected = method == value,
+                            onClick = { method = value; error = null },
+                            label = { Text(label) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        )
                     }
                 }
                 if (method == DatingMethod.FUM) {
-                    DateField(ui.s(Res.string.first_day_of_your_last_menstrual_period), lmp, maxDate = todayIsoDate(), clearable = true) { lmp = it }
-                    DateField(ui.s(Res.string.estimated_due_date_if_known), dueDate, clearable = true) { dueDate = it }
+                    DateField(
+                        ui.s(Res.string.first_day_of_your_last_menstrual_period),
+                        lmp,
+                        dateRange = pastPregnancyDates,
+                        clearable = true,
+                        inlineClearAction = true,
+                        confirmClear = true,
+                    ) { lmp = it }
+                    DateField(
+                        ui.s(Res.string.estimated_due_date_if_known),
+                        dueDate,
+                        dateRange = pregnancyDateRange(today, allowFuture = true),
+                        clearable = true,
+                        inlineClearAction = true,
+                        confirmClear = true,
+                    ) { dueDate = it }
                 } else {
-                    DateField(ui.s(Res.string.date_established), referenceDate, maxDate = todayIsoDate()) { referenceDate = it }
+                    DateField(
+                        ui.s(Res.string.date_established),
+                        referenceDate,
+                        dateRange = pastPregnancyDates,
+                        clearable = true,
+                        inlineClearAction = true,
+                        confirmClear = true,
+                    ) { referenceDate = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PastelTextField(referenceWeeks, { referenceWeeks = it }, label = { Text(ui.s(Res.string.weeks)) }, modifier = Modifier.weight(1f), singleLine = true)
                         PastelTextField(referenceDays, { referenceDays = it }, label = { Text(ui.s(Res.string.days)) }, modifier = Modifier.weight(1f), singleLine = true)
                     }
                 }
-                if (age != null) {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(20.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(ui.s(Res.string.today_wk_d, age.weeks, age.days), fontWeight = FontWeight.Bold)
-                            Text(ui.s(Res.string.estimated_due_date_2, dateLabel(ui, age.dueDate)))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (age != null) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                            shape = RoundedCornerShape(20.dp),
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(ui.s(Res.string.today_wk_d, age.weeks, age.days), fontWeight = FontWeight.Bold)
+                                Text(ui.s(Res.string.estimated_due_date_2, dateLabel(ui, age.dueDate)))
+                                if (dating.dueDate != null) {
+                                    val source = if (isoToUtcMillis(dating.lmp) != null) {
+                                        Res.string.dating_estimate_from_last_period
+                                    } else {
+                                        Res.string.dating_estimate_from_known_due_date
+                                    }
+                                    Text(ui.s(source), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
+                    } else if (datingToSave != null && initialProfile != null) {
+                        Text(
+                            ui.s(Res.string.your_saved_dates_will_be_preserved_you_can),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
+                    Text(
+                        ui.s(Res.string.calculations_are_estimates_ultrasound_or_medical_dating_takes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (age == null && datingToSave != null && initialProfile != null) Text(ui.s(Res.string.your_saved_dates_will_be_preserved_you_can), style = MaterialTheme.typography.bodySmall)
-                Text(ui.s(Res.string.calculations_are_estimates_ultrasound_or_medical_dating_takes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             3 -> {
                 EditorialHeader(ui.s(Res.string.your_information_belongs_to_you))
@@ -230,6 +281,7 @@ fun OnboardingScreen(
                     val submitToday = todayIsoDate()
                     val submittedDating = profileDatingToSave(dating, initialProfile?.dating,
                         validReference && (method == DatingMethod.FUM || referenceDate <= submitToday) &&
+                            pregnancyDatesWithinRange(dating, initialProfile?.dating, submitToday) &&
                             viewModel.preview(dating, submitToday) != null)
                     if (submittedDating == null) { step = 2; error = Res.string.check_the_pregnancy_dates_before_saving }
                     else onSave(PregnancyProfile(motherName.trim().ifEmpty { null }, babyName.trim().ifEmpty { null }, country, initialProfile?.language ?: deviceLanguage, submittedDating))

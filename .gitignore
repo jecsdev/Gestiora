@@ -5,6 +5,7 @@
 xcuserdata
 !src/**/build/
 local.properties
+/gestiora.properties
 .idea
 .DS_Store
 captures
@@ -19,3 +20,6 @@ captures
 node_modules/
 *.md
 !/README.md
+!/docs/BACKEND_INTEGRATION_STATUS.md
+/androidApp/licenseTest/release/androidApp-licenseTest-release.aab
+/androidApp/production/release/androidApp-production-release.aab

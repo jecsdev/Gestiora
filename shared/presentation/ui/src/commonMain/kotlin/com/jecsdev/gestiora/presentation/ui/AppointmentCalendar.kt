@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -96,13 +97,15 @@ internal fun MonthCalendar(
     onDateSelect: (String) -> Unit,
     markedDescription: String? = null,
     yearRange: IntRange = 1..9999,
-    maxDate: String? = null,
+    dateRange: ClosedRange<String>? = null,
     onChooseYear: (() -> Unit)? = null,
 ) {
     val ui = LocalUiCopy.current
     val markedLabel = markedDescription ?: ui.s(Res.string.has_appointments)
-    val previous = shiftCalendarMonth(month, -1)?.takeIf { it.take(4).toInt() in yearRange }
-    val next = shiftCalendarMonth(month, 1)?.takeIf { it.take(4).toInt() in yearRange }
+    val firstMonth = dateRange?.start?.take(7) ?: "${yearRange.first.toString().padStart(4, '0')}-01"
+    val lastMonth = dateRange?.endInclusive?.take(7) ?: "${yearRange.last.toString().padStart(4, '0')}-12"
+    val previous = shiftCalendarMonth(month, -1)?.takeIf { it >= firstMonth }
+    val next = shiftCalendarMonth(month, 1)?.takeIf { it <= lastMonth }
     val days = calendarMonthDays(month)
     val monthTitle = ui.s(Res.string.calendar_month_title, ui.s(months[month.substring(5, 7).toInt() - 1]), month.substring(0, 4))
     Column(Modifier.fillMaxWidth()) {
@@ -141,7 +144,7 @@ internal fun MonthCalendar(
                 week.forEach { date ->
                     val isSelected = date != null && date == selectedDate
                     val marked = date != null && date in markedDates
-                    val selectable = date != null && date.take(4).toInt() in yearRange && (maxDate == null || date <= maxDate)
+                    val selectable = date != null && date.take(4).toInt() in yearRange && (dateRange == null || date in dateRange)
                     val background = if (date != null && date == today) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else Color.Transparent
@@ -156,6 +159,7 @@ internal fun MonthCalendar(
                         .then(if (date == null) Modifier else Modifier.semantics {
                             contentDescription = ui.s(Res.string.calendar_day_accessibility, dateLabel(ui, date, expanded = true), if (date == today) ", " + ui.s(Res.string.today) else "", if (marked) ", $markedLabel" else "")
                             selected = isSelected
+                            if (!enabled || !selectable) disabled()
                         }.clickable(
                             interactionSource = interactionSource,
                             indication = null,

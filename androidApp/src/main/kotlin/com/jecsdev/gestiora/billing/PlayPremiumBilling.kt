@@ -2,45 +2,65 @@ package com.jecsdev.gestiora.billing
 
 import android.app.Activity
 import android.content.Context
-import android.os.SystemClock
 import com.android.billingclient.api.*
 import com.jecsdev.gestiora.domain.repository.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 
 internal class PlayPremiumBilling(
     context: Context,
-    private val verification: PurchaseVerification,
+    val remote: RemotePremium,
     private val developmentPreview: Boolean,
+    private val protectionPrompt: PremiumProtectionPrompt,
 ) : BillingRepository, PremiumRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lock = Mutex()
     private val state = MutableStateFlow(BillingState(availability = BillingAvailability.Loading))
     override val billingState = state.asStateFlow()
-    private val preview = PremiumEntitlement(EntitlementSource.DevelopmentPreview, Long.MAX_VALUE)
-    private val access = MutableStateFlow<PremiumEntitlement?>(preview.takeIf { developmentPreview })
-    override val entitlement = access.asStateFlow()
-    @Volatile private var lease: Lease? = null
-    private var expiration: Job? = null
+    override val entitlement = remote.entitlement
+    val showProtectionPrompt = combine(protectionPrompt.visible, entitlement) { offered, grant ->
+        offered && grant?.source == EntitlementSource.VerifiedPurchase && remote.hasAccess()
+    }.stateIn(scope, SharingStarted.Eagerly, false)
     private var catalog = emptyList<PlayPlan>()
-    private val acknowledgedTokens = mutableSetOf<String>()
     private var buying = false
+    private var checkoutLaunched = false
+    private var awaitingProtectionCandidate = false
+    private var checkoutRecovery: Job? = null
     private var refreshJob: Job? = null
+    private var lastVerifyAt = -1L
+    private var entitlementRefreshJob: Job? = null
 
     private val client = BillingClient.newBuilder(context.applicationContext)
         .setListener { result, purchases ->
             scope.launch {
-                buying = false
                 lock.withLock {
+                    buying = false
+                    checkoutLaunched = false
+                    if (awaitingProtectionCandidate) {
+                        awaitingProtectionCandidate = false
+                        if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                            purchases.orEmpty().filter { purchase ->
+                                PREMIUM_PRODUCT_ID in purchase.products && !purchase.isSuspended &&
+                                    purchase.purchaseState in setOf(Purchase.PurchaseState.PURCHASED, Purchase.PurchaseState.PENDING)
+                            }.singleOrNull()?.let { purchase ->
+                                protectionPrompt.recordCandidate(purchase.purchaseToken,
+                                    purchase.accountIdentifiers?.obfuscatedAccountId, purchase.purchaseTime)
+                            }
+                        }
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                    }
                     when (result.responseCode) {
-                        BillingClient.BillingResponseCode.OK -> reconcile(purchases.orEmpty(), emptyState = PurchaseState.Error)
-                        BillingClient.BillingResponseCode.USER_CANCELED -> purchase(PurchaseState.Cancelled)
+                        BillingClient.BillingResponseCode.OK -> reconcile(purchases.orEmpty(), PurchaseState.Error, verify = true)
+                        BillingClient.BillingResponseCode.USER_CANCELED -> update(PurchaseState.Cancelled)
                         BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> synchronize(restore = true)
-                        else -> purchase(PurchaseState.Error)
+                        else -> update(PurchaseState.Error)
                     }
                 }
             }
@@ -49,125 +69,219 @@ internal class PlayPremiumBilling(
         .enableAutoServiceReconnection()
         .build()
 
-    override fun hasAccess(): Boolean {
-        val current = lease
-        return canUsePremium(developmentPreview, current?.entitlement,
-            current?.let { SystemClock.elapsedRealtime() - it.issuedAt } ?: 0)
-    }
+    fun dismissProtectionPrompt(): Boolean = protectionPrompt.dismiss()
+
+    override fun hasAccess() = developmentPreview || remote.hasAccess()
+    override fun hasAccess(scope: PremiumScope) = developmentPreview || remote.hasAccess(scope)
 
     override fun refresh(restore: Boolean) {
-        if (buying || refreshJob?.isActive == true) return
+        if (buying) {
+            if (!restore && checkoutLaunched && checkoutRecovery?.isActive != true) {
+                checkoutRecovery = scope.launch {
+                    // The foreground callback normally follows Play's result. Recover if Play lost that result.
+                    delay(1_500)
+                    lock.withLock {
+                        if (!checkoutLaunched) return@withLock
+                        checkoutLaunched = false
+                        awaitingProtectionCandidate = false
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                        buying = false
+                        synchronize(restore = false)
+                    }
+                }
+            }
+            return
+        }
+        if (refreshJob?.isActive == true) return
         refreshJob = scope.launch { lock.withLock { synchronize(restore) } }
     }
 
+    fun reconnected() = refreshEntitlement(reconnected = true)
+
+    fun refreshEntitlement(reconnected: Boolean = false) {
+        scope.launch {
+            if (entitlementRefreshJob?.isActive != true) {
+                entitlementRefreshJob = launch { catchIssue { remote.reconcile(reconnected = reconnected) } }
+            }
+        }
+    }
+
     fun purchase(activity: Activity, plan: SubscriptionPlan) {
-        if (!verification.available || developmentPreview || buying || refreshJob?.isActive == true ||
-            state.value.availability != BillingAvailability.Available ||
-            state.value.purchase.blocksCheckout
-        ) return
-        if (!client.isReady) {
-            purchase(PurchaseState.Error)
-            refresh()
-            return
-        }
+        if (!state.value.canPurchase || buying || refreshJob?.isActive == true || state.value.purchase.blocksCheckout) return
         val offer = catalog.firstOrNull { it.plan == plan } ?: return
-        val params = BillingFlowParams.ProductDetailsParams.newBuilder()
-            .setProductDetails(offer.product).setOfferToken(offer.token).build()
         buying = true
-        purchase(PurchaseState.Buying)
-        val result = client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(listOf(params)).build())
-        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            buying = false
-            if (result.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) refresh(restore = true)
-            else purchase(if (result.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) PurchaseState.Cancelled else PurchaseState.Error)
+        update(PurchaseState.Buying)
+        scope.launch {
+            lock.withLock {
+                try {
+                    val purchases = loadOwnedPurchases()
+                    val relevant = purchases.filter { PREMIUM_PRODUCT_ID in it.products }
+                    if (relevant.isNotEmpty()) {
+                        reconcile(relevant, PurchaseState.Idle, verify = true, allowProtectionPrompt = false)
+                        return@withLock
+                    }
+                    val binding = remote.prepare()
+                    if (activity.isFinishing || activity.isDestroyed ||
+                        !activity.lifecycleIsResumed() || !client.isReady
+                    ) throw PremiumFailure(PremiumIssue.Unavailable)
+                    val params = BillingFlowParams.ProductDetailsParams.newBuilder()
+                        .setProductDetails(offer.product).setOfferToken(offer.token).build()
+                    awaitingProtectionCandidate = protectionPrompt.begin(binding, System.currentTimeMillis())
+                    val result = try {
+                        client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
+                            .setObfuscatedAccountId(binding).setProductDetailsParamsList(listOf(params)).build())
+                    } catch (failure: Exception) {
+                        awaitingProtectionCandidate = false
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                        throw failure
+                    }
+                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                        awaitingProtectionCandidate = false
+                        protectionPrompt.abandonUnidentifiedCheckout()
+                    }
+                    when (result.responseCode) {
+                        BillingClient.BillingResponseCode.OK -> {
+                            checkoutLaunched = true
+                            return@launch
+                        }
+                        BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> synchronize(restore = true)
+                        BillingClient.BillingResponseCode.USER_CANCELED -> update(PurchaseState.Cancelled)
+                        else -> update(PurchaseState.Error)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: PremiumFailure) {
+                    update(issueState(failure.issue))
+                } catch (_: Exception) {
+                    update(PurchaseState.Error)
+                } finally {
+                    if (state.value.purchase != PurchaseState.Buying) buying = false
+                }
+            }
         }
+    }
+
+    suspend fun restoreWithAuthorization(type: String, evidence: String, replace: String?): RecoveryOutput = lock.withLock {
+        if (!ID.matches(evidence) || (replace != null && !ID.matches(replace))) throw PremiumFailure(PremiumIssue.InvalidCode)
+        if (buying) throw PremiumFailure(PremiumIssue.Conflict)
+        val owned = loadOwnedPurchases().filter {
+            PREMIUM_PRODUCT_ID in it.products && !it.isSuspended && it.purchaseState == Purchase.PurchaseState.PURCHASED
+        }
+        val purchase = owned.maxByOrNull { it.purchaseTime } ?: throw PremiumFailure(PremiumIssue.Expired)
+        val authorization = if (type == "code") RecoveryAuthorization(type, code = evidence)
+            else RecoveryAuthorization("pairing", challenge = evidence)
+        remote.mutate(DeviceRequest("restore", purchaseToken = purchase.purchaseToken, replaceInstallation = replace,
+            authorization = authorization)).also { update(PurchaseState.Active) }
     }
 
     private suspend fun synchronize(restore: Boolean) {
-        if (restore) purchase(PurchaseState.Restoring)
+        if (restore) update(PurchaseState.Restoring)
         try {
-            withTimeout(20_000) {
-                val setup = connect()
-                if (setup != BillingClient.BillingResponseCode.OK) {
-                    updateCatalog(if (setup in unavailableCodes) BillingAvailability.Unavailable else BillingAvailability.Error)
-                    if (restore) purchase(PurchaseState.Error)
-                    return@withTimeout
-                }
-                val (ownedResult, purchases) = ownedPurchases()
-                if (ownedResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    val empty = if (restore) PurchaseState.NothingToRestore else state.value.purchase
-                        .takeIf { it == PurchaseState.Cancelled || it == PurchaseState.Error } ?: PurchaseState.Idle
-                    reconcile(purchases, empty)
-                } else if (restore) purchase(PurchaseState.Error)
-                val (result, products) = products()
-                val plans = if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    products.filter { it.productId == PREMIUM_PRODUCT_ID }.flatMap(::mapPlans)
-                } else emptyList()
-                val availability = when {
-                    plans.isNotEmpty() -> BillingAvailability.Available
-                    result.responseCode == BillingClient.BillingResponseCode.OK || result.responseCode in unavailableCodes -> BillingAvailability.Unavailable
-                    else -> BillingAvailability.Error
-                }
-                updateCatalog(availability, plans)
+            catchIssue { remote.initialize(); remote.reconcile(force = restore) }
+            val setup = withTimeoutOrNull(15_000) { connect() }
+            if (setup != BillingClient.BillingResponseCode.OK) {
+                updateCatalog(if (setup in unavailableCodes) BillingAvailability.Unavailable else BillingAvailability.Error)
+                if (restore) update(PurchaseState.Error)
+                return
             }
-        } catch (_: TimeoutCancellationException) {
+            val owned = withTimeoutOrNull(8_000) { ownedPurchases() }
+            if (owned?.first?.responseCode == BillingClient.BillingResponseCode.OK) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val relevant = owned.second.filter { PREMIUM_PRODUCT_ID in it.products }
+                val trackingPurchase = !restore && relevant.any {
+                    !it.isSuspended && it.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                        protectionPrompt.matches(it.purchaseToken)
+                }
+                val shouldVerify = restore || (remote.available &&
+                    (lastVerifyAt < 0 || now - lastVerifyAt >= 60_000) &&
+                    (trackingPurchase || !remote.hasAccess() || relevant.any { !it.isAcknowledged }))
+                val empty = when {
+                    restore -> PurchaseState.NothingToRestore
+                    state.value.purchase == PurchaseState.Active -> PurchaseState.Expired
+                    state.value.purchase in setOf(PurchaseState.Cancelled, PurchaseState.Error, PurchaseState.Expired) -> state.value.purchase
+                    else -> PurchaseState.Idle
+                }
+                reconcile(relevant, empty, verify = shouldVerify, allowProtectionPrompt = !restore)
+            } else {
+                update(PurchaseState.Error)
+            }
+            val (result, products) = withTimeoutOrNull(8_000) { products() }
+                ?: (BillingResult.newBuilder().setResponseCode(BillingClient.BillingResponseCode.ERROR).build() to emptyList())
+            val plans = if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                products.filter { it.productId == PREMIUM_PRODUCT_ID }.flatMap(::mapPlans)
+            } else emptyList()
+            val availability = when {
+                plans.isNotEmpty() -> BillingAvailability.Available
+                result.responseCode == BillingClient.BillingResponseCode.OK || result.responseCode in unavailableCodes -> BillingAvailability.Unavailable
+                else -> BillingAvailability.Error
+            }
+            updateCatalog(availability, plans, owned?.first?.responseCode == BillingClient.BillingResponseCode.OK)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
             updateCatalog(BillingAvailability.Error)
-            purchase(PurchaseState.Error)
+            update(PurchaseState.Error)
         }
     }
 
-    private fun updateCatalog(availability: BillingAvailability, plans: List<PlayPlan> = emptyList()) {
-        catalog = plans
-        state.value = state.value.copy(availability = availability, plans = plans.map { it.plan },
-            canPurchase = verification.available && !developmentPreview && availability == BillingAvailability.Available)
-    }
-
-    private suspend fun reconcile(purchases: List<Purchase>, emptyState: PurchaseState) {
-        val relevant = purchases.filter { PREMIUM_PRODUCT_ID in it.products && !it.isSuspended }
-            .mapNotNull { purchase ->
-                val phase = when (purchase.purchaseState) {
-                    Purchase.PurchaseState.PURCHASED -> SubscriptionPurchase.Phase.Purchased
-                    Purchase.PurchaseState.PENDING -> SubscriptionPurchase.Phase.Pending
-                    else -> return@mapNotNull null
-                }
-                SubscriptionPurchase(purchase.purchaseToken, phase,
-                    purchase.isAcknowledged || purchase.purchaseToken in acknowledgedTokens)
+    private suspend fun reconcile(
+        purchases: List<Purchase>, emptyState: PurchaseState, verify: Boolean, allowProtectionPrompt: Boolean = true,
+    ) {
+        val records = purchases.filter { PREMIUM_PRODUCT_ID in it.products }
+        val relevant = records.filterNot { it.isSuspended }.sortedByDescending { it.purchaseTime }.mapNotNull { purchase ->
+            val phase = when (purchase.purchaseState) {
+                Purchase.PurchaseState.PURCHASED -> SubscriptionPurchase.Phase.Purchased
+                Purchase.PurchaseState.PENDING -> SubscriptionPurchase.Phase.Pending
+                else -> return@mapNotNull null
             }
-        val resolution = resolvePremiumPurchases(relevant, emptyState) { proof ->
-            withTimeoutOrNull(10_000) {
+            SubscriptionPurchase(purchase.purchaseToken, phase)
+        }
+        val result = if (verify) {
+            if (relevant.any { it.phase == SubscriptionPurchase.Phase.Purchased }) {
+                update(PurchaseState.Verifying)
+                lastVerifyAt = android.os.SystemClock.elapsedRealtime()
+            }
+            resolvePremiumPurchases(relevant, emptyState) { proof ->
                 try {
-                    verification.verify(proof)
-                } catch (failure: Exception) {
-                    if (failure is CancellationException) throw failure
+                    remote.verify(proof).also { result ->
+                        if (allowProtectionPrompt && result is PurchaseVerificationResult.Verified &&
+                            result.entitlement.source == EntitlementSource.VerifiedPurchase && result.entitlement.isActive(0)
+                        ) protectionPrompt.verified(proof.token)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
                     PurchaseVerificationResult.Unavailable
                 }
-            } ?: PurchaseVerificationResult.Unavailable
-        }
-        activate(resolution.entitlement)
-        purchase(resolution.state)
-        resolution.acknowledgementToken?.let { token ->
-            if (acknowledge(token)) acknowledgedTokens += token
-        }
-    }
-
-    private fun activate(value: PremiumEntitlement?) {
-        expiration?.cancel()
-        lease = value?.let { Lease(it, SystemClock.elapsedRealtime()) }
-        access.value = value ?: preview.takeIf { developmentPreview }
-        expiration = value?.let {
-            scope.launch {
-                delay(it.validForMillis)
-                lease = null
-                access.value = preview.takeIf { developmentPreview }
-                if (state.value.purchase == PurchaseState.Active) purchase(PurchaseState.Idle)
             }
+        } else when {
+            relevant.any { it.phase == SubscriptionPurchase.Phase.Pending } -> PurchaseState.Pending
+            remote.hasAccess() -> PurchaseState.Active
+            relevant.isNotEmpty() -> state.value.purchase.takeIf { it.blocksCheckout } ?: PurchaseState.VerificationUnavailable
+            else -> emptyState
         }
+        if (result in setOf(PurchaseState.Expired, PurchaseState.Rejected, PurchaseState.RestoreRequired)) {
+            catchIssue { remote.reconcile(force = true) }
+        }
+        update(if (remote.hasAccess() && result in setOf(PurchaseState.Idle, PurchaseState.NothingToRestore)) PurchaseState.Active else result)
     }
 
-    private fun purchase(value: PurchaseState) {
+    private fun updateCatalog(availability: BillingAvailability, plans: List<PlayPlan> = emptyList(), ownedChecked: Boolean = false) {
+        catalog = plans
+        state.value = state.value.copy(availability = availability, plans = plans.map { it.plan },
+            canPurchase = remote.config.checkoutReady && !developmentPreview && ownedChecked && availability == BillingAvailability.Available)
+    }
+
+    private fun update(value: PurchaseState) {
         state.value = state.value.copy(purchase = value)
     }
+
+    private suspend fun loadOwnedPurchases(): List<Purchase> = withTimeoutOrNull(15_000) {
+        if (connect() != BillingClient.BillingResponseCode.OK) throw PremiumFailure(PremiumIssue.Unavailable)
+        val (result, owned) = ownedPurchases()
+        if (result.responseCode != BillingClient.BillingResponseCode.OK) throw PremiumFailure(PremiumIssue.Unavailable)
+        owned
+    } ?: throw PremiumFailure(PremiumIssue.Unavailable)
 
     private suspend fun connect(): Int {
         if (client.isReady) return BillingClient.BillingResponseCode.OK
@@ -195,22 +309,25 @@ internal class PlayPremiumBilling(
         }
     }
 
-    private suspend fun acknowledge(token: String): Boolean =
-        withTimeoutOrNull(5_000) {
-            suspendCancellableCoroutine { continuation ->
-                client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()) { result ->
-                    continuation.resume(result.responseCode == BillingClient.BillingResponseCode.OK)
-                }
-            }
-        } ?: false
+    private suspend fun catchIssue(block: suspend () -> Unit) {
+        try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: PremiumFailure) { }
+    }
 
-    private data class Lease(val entitlement: PremiumEntitlement, val issuedAt: Long)
+    private fun issueState(issue: PremiumIssue) = when (issue) {
+        PremiumIssue.Integrity -> PurchaseState.IntegrityError
+        PremiumIssue.Unauthorized -> PurchaseState.RestoreRequired
+        PremiumIssue.Configuration, PremiumIssue.Unavailable -> PurchaseState.VerificationUnavailable
+        else -> PurchaseState.Error
+    }
 
     private companion object {
         val unavailableCodes = setOf(BillingClient.BillingResponseCode.BILLING_UNAVAILABLE,
             BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED, BillingClient.BillingResponseCode.ITEM_UNAVAILABLE)
     }
 }
+
+private fun Activity.lifecycleIsResumed(): Boolean =
+    (this as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState == androidx.lifecycle.Lifecycle.State.RESUMED
 
 internal data class PlayPlan(val plan: SubscriptionPlan, val product: ProductDetails, val token: String)
 

@@ -329,6 +329,8 @@
     <string name="weeks">Semaines</string>
     <string name="days">Jours</string>
     <string name="today_wk_d">Aujourd'hui : %1$s sem %2$s j</string>
+    <string name="dating_estimate_from_last_period">Calcul basé sur le premier jour de vos dernières règles.</string>
+    <string name="dating_estimate_from_known_due_date">Calcul basé sur la date prévue d’accouchement que vous avez saisie.</string>
     <string name="estimated_due_date_2">Date prévue d'accouchement : %1$s</string>
     <string name="your_saved_dates_will_be_preserved_you_can">Vos dates enregistrées seront conservées. Vous pouvez modifier vos informations personnelles sans les changer.</string>
     <string name="calculations_are_estimates_ultrasound_or_medical_dating_takes">Les calculs sont des estimations. La datation échographique ou médicale est prioritaire.</string>
@@ -404,6 +406,8 @@
     <string name="new_note">Nouvelle note</string>
     <string name="you_haven_t_recorded_any_notes_yet">Aucune note enregistrée pour le moment.</string>
     <string name="no_notes_match_these_filters">Aucune note ne correspond à ces filtres.</string>
+    <string name="clear_date_action">Effacer la date</string>
+    <string name="confirm_clear_pregnancy_date">Voulez-vous vraiment effacer la date du %1$s ?</string>
     <string name="clear_filters">Effacer les filtres</string>
     <string name="follow_up_3">Suivi : %1$s</string>
     <string name="we_couldn_t_delete_the_note_try_again">Impossible de supprimer la note. Réessayez.</string>
@@ -620,7 +624,7 @@
     <string name="settings_local_storage">Gestiora conserve vos données de grossesse sur cet appareil.</string>
     <string name="settings_restore_onboarding">Pour récupérer vos données sur un autre appareil, sélectionnez « Importer une sauvegarde chiffrée » lors de la configuration initiale.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
-    <string name="settings_premium_preview">Parmi les fonctionnalités prévues figurent un dossier prénatal avancé, des rapports PDF pour vos consultations et une expérience sans publicité.</string>
+    <string name="settings_premium_preview">Premium comprend un dossier prénatal avancé, des rapports PDF personnalisables, des statistiques détaillées et un journal de grossesse.</string>
     <string name="backup_available_in_settings">Vous pouvez enregistrer une sauvegarde chiffrée depuis les paramètres pour transférer vos données vers un autre appareil.</string>
     <string name="premium_view_benefits">Voir les avantages</string>
     <string name="premium_planned">Fonctionnalités prévues</string>
@@ -634,8 +638,6 @@
     <string name="premium_statistics_detail">Consultez les graphiques et les tendances de vos données au fil de la grossesse.</string>
     <string name="premium_journal">Journal de grossesse</string>
     <string name="premium_journal_detail">Gardez vos notes personnelles et vos souvenirs dans un espace distinct de votre dossier prénatal.</string>
-    <string name="premium_ad_free">Expérience sans publicité</string>
-    <string name="premium_ad_free_detail">Utilisez Gestiora sans publicité tant que votre accès Premium est actif.</string>
     <string name="premium_view_plans">Voir les offres</string>
     <string name="premium_free_features">La sauvegarde chiffrée et les fonctionnalités actuelles restent gratuites.</string>
     <string name="premium_collapse">Masquer les détails</string>

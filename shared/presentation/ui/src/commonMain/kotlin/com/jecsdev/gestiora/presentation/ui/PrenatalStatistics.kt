@@ -73,10 +73,10 @@ internal fun PrenatalStatisticsRoute(onBack: () -> Unit) {
     val ui = LocalUiCopy.current
     val viewModel = koinInject<VitalRecordViewModel>()
     var attempt by remember { mutableIntStateOf(0) }
-    val hasAccess = LocalPremiumBilling.current?.hasAccess
+    val hasScope = LocalPremiumBilling.current?.hasScope
     val loaded by produceState<Result<List<VitalRecord>>?>(null, viewModel, attempt) {
         value = null
-        if (hasAccess?.invoke() != false) value = viewModel.load()
+        if (hasScope?.invoke(com.jecsdev.gestiora.domain.repository.PremiumScope.AdvancedStatistics) != false) value = viewModel.load()
     }
     val todayMonth = todayIsoDate().take(7)
     var month by retain { mutableStateOf(todayMonth) }

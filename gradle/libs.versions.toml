@@ -20,15 +20,18 @@ room = "2.8.5"
 sqlite = "2.6.2"
 ksp = "2.3.14"
 bouncycastle = "1.87"
-google-mobile-ads = "25.5.0"
-google-ump = "4.0.0"
 google-play-billing = "9.1.0"
+google-play-integrity = "1.6.0"
+ktor = "3.5.1"
+serialization = "1.11.0"
 
 [libraries]
+google-play-integrity = { module = "com.google.android.play:integrity", version.ref = "google-play-integrity" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 google-play-billing = { module = "com.android.billingclient:billing", version.ref = "google-play-billing" }
 bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
-google-mobile-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "google-mobile-ads" }
-google-ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "google-ump" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
@@ -56,6 +59,7 @@ compose-components-resources = { module = "org.jetbrains.compose.components:comp
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 
 [plugins]
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 androidApplication = { id = "com.android.application", version.ref = "agp" }

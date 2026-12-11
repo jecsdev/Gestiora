@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gestiora.shared.presentation.ui.generated.resources.Res
+import gestiora.shared.presentation.ui.generated.resources.premium_privacy_link
 import gestiora.shared.presentation.ui.generated.resources.privacy_policy_load_error
 import gestiora.shared.presentation.ui.generated.resources.privacy_policy_url
 import gestiora.shared.presentation.ui.generated.resources.retry
@@ -85,6 +86,16 @@ internal fun PrivacyPolicy(modifier: Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun PremiumPrivacyLink() {
+    val uriHandler = LocalUriHandler.current
+    val ui = LocalUiCopy.current
+    val url = ui.s(Res.string.privacy_policy_url) + "#premium"
+    TextButton(onClick = { uriHandler.openUri(url) }) {
+        Text(ui.s(Res.string.premium_privacy_link))
     }
 }
 

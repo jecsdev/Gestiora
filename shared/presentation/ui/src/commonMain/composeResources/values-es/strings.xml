@@ -94,7 +94,7 @@
     <string name="if_you_were_already_feeling_movements_and_now">Si ya percibías movimientos y ahora notas menos, dejan de sentirse o cambia su patrón habitual, contacta de inmediato con tu equipo prenatal o urgencias obstétricas. </string>
     <string name="do_not_wait_until_the_next_day_a">No esperes hasta el día siguiente. Un Doppler doméstico no confirma que el bebé esté bien.</string>
     <string name="questions_about_this_stage">Preguntas sobre esta etapa</string>
-    <string name="explored_week_prepared_educational_answers">Semana explorada: %1$s · Respuestas educativas preparadas, sin IA.</string>
+    <string name="explored_week_prepared_educational_answers">Semana explorada: %1$s · Respuestas educativas preparadas.</string>
     <string name="answer_expanded">Respuesta abierta</string>
     <string name="answer_collapsed">Respuesta cerrada</string>
     <string name="source">Fuente: %1$s · %2$s</string>
@@ -329,6 +329,8 @@
     <string name="weeks">Semanas</string>
     <string name="days">Días</string>
     <string name="today_wk_d">Hoy: %1$s sem %2$s d</string>
+    <string name="dating_estimate_from_last_period">Basado en el primer día de tu última menstruación.</string>
+    <string name="dating_estimate_from_known_due_date">Basado en la fecha de parto que ingresaste.</string>
     <string name="estimated_due_date_2">Fecha probable de parto: %1$s</string>
     <string name="your_saved_dates_will_be_preserved_you_can">Tus fechas guardadas se conservarán. Puedes actualizar tus datos personales sin cambiarlas.</string>
     <string name="calculations_are_estimates_ultrasound_or_medical_dating_takes">Los cálculos son estimaciones. La fecha de ecografía o ajuste médico tiene prioridad.</string>
@@ -404,6 +406,8 @@
     <string name="new_note">Nueva nota</string>
     <string name="you_haven_t_recorded_any_notes_yet">Aún no tienes notas registradas.</string>
     <string name="no_notes_match_these_filters">No hay notas que coincidan con estos filtros.</string>
+    <string name="clear_date_action">Borrar fecha</string>
+    <string name="confirm_clear_pregnancy_date">¿Seguro que quieres borrar la fecha del %1$s?</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="follow_up_3">Seguimiento: %1$s</string>
     <string name="we_couldn_t_delete_the_note_try_again">No pudimos eliminar la nota. Inténtalo de nuevo.</string>
@@ -620,7 +624,7 @@
     <string name="settings_local_storage">Gestiora guarda tus registros del embarazo en este dispositivo.</string>
     <string name="settings_restore_onboarding">Para recuperar tus registros en otro dispositivo, elige «Importar copia cifrada» durante la configuración inicial.</string>
     <string name="settings_premium_title">Gestiora Premium</string>
-    <string name="settings_premium_preview">Estamos preparando un historial prenatal avanzado, informes PDF para tus consultas y una experiencia sin anuncios.</string>
+    <string name="settings_premium_preview">Premium incluye un historial prenatal avanzado, informes PDF personalizables, estadísticas detalladas y un diario del embarazo.</string>
     <string name="backup_available_in_settings">Puedes guardar una copia cifrada desde Ajustes para llevar tus registros a otro dispositivo.</string>
     <string name="premium_view_benefits">Ver beneficios</string>
     <string name="premium_planned">Funciones previstas</string>
@@ -634,8 +638,6 @@
     <string name="premium_statistics_detail">Consulta gráficas y tendencias de tus registros a lo largo del embarazo.</string>
     <string name="premium_journal">Diario del embarazo</string>
     <string name="premium_journal_detail">Guarda notas personales y recuerdos en un espacio separado del historial prenatal.</string>
-    <string name="premium_ad_free">Experiencia sin anuncios</string>
-    <string name="premium_ad_free_detail">Usa Gestiora sin anuncios mientras tu acceso Premium esté activo.</string>
     <string name="premium_view_plans">Ver planes</string>
     <string name="premium_free_features">La copia cifrada y las funciones actuales siguen siendo gratuitas.</string>
     <string name="premium_collapse">Ocultar detalles</string>

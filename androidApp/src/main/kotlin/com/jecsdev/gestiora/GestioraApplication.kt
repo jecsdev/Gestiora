@@ -1,11 +1,10 @@
 package com.jecsdev.gestiora
 
 import android.app.Application
-import com.jecsdev.gestiora.billing.PlayPremiumBilling
+import com.jecsdev.gestiora.billing.*
 import com.jecsdev.gestiora.domain.repository.BillingRepository
 import com.jecsdev.gestiora.domain.repository.PremiumRepository
 import com.jecsdev.gestiora.domain.repository.PurchaseVerification
-import com.jecsdev.gestiora.domain.repository.UnavailablePurchaseVerification
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.getValue
@@ -33,8 +32,19 @@ class GestioraApplication : Application() {
         koinApplication {
             modules(CoreDependencyInjection.modules + module {
                 single<Context> { this@GestioraApplication }
-                single<PurchaseVerification> { UnavailablePurchaseVerification }
-                single { PlayPremiumBilling(get(), get(), premiumFeaturePreview) }
+                single { PremiumConfig.fromBuild() }
+                single<PremiumVault> { AndroidPremiumVault(this@GestioraApplication, get<PremiumConfig>().environment) }
+                single {
+                    val config = get<PremiumConfig>()
+                    val keyStore = AndroidInstallationKeys(config.environment)
+                    val integrity = StandardPlayIntegrity(this@GestioraApplication, config.project)
+                    val clock = androidPremiumClock(this@GestioraApplication)
+                    RemotePremium(config, PremiumApi(premiumHttp(), config.origin, integrity::token),
+                        get(), keyStore::get, clock,
+                        keyStore::replaceInvalidKey)
+                }
+                single<PurchaseVerification> { get<RemotePremium>() }
+                single { PlayPremiumBilling(get(), get(), premiumFeaturePreview, PremiumProtectionPrompt(get())) }
                 single<BillingRepository> { get<PlayPremiumBilling>() }
                 single<PremiumRepository> { get<PlayPremiumBilling>() }
                 single {
