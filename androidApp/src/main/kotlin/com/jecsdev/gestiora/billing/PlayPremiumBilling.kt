@@ -2,7 +2,9 @@ package com.jecsdev.gestiora.billing
 
 import android.app.Activity
 import android.content.Context
+import android.util.Log
 import com.android.billingclient.api.*
+import com.jecsdev.gestiora.BuildConfig
 import com.jecsdev.gestiora.domain.repository.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,6 +181,9 @@ internal class PlayPremiumBilling(
         try {
             catchIssue { remote.initialize(); remote.reconcile(force = restore) }
             val setup = withTimeoutOrNull(15_000) { connect() }
+            if (BuildConfig.FLAVOR == "licenseTest") {
+                Log.i(CATALOG_LOG_TAG, "setup response=${setup ?: "timeout"}")
+            }
             if (setup != BillingClient.BillingResponseCode.OK) {
                 updateCatalog(if (setup in unavailableCodes) BillingAvailability.Unavailable else BillingAvailability.Error)
                 if (restore) update(PurchaseState.Error)
@@ -214,6 +219,10 @@ internal class PlayPremiumBilling(
                 plans.isNotEmpty() -> BillingAvailability.Available
                 result.responseCode == BillingClient.BillingResponseCode.OK || result.responseCode in unavailableCodes -> BillingAvailability.Unavailable
                 else -> BillingAvailability.Error
+            }
+            if (BuildConfig.FLAVOR == "licenseTest") {
+                val planIds = plans.map { it.plan.basePlanId }.distinct()
+                Log.i(CATALOG_LOG_TAG, "catalog availability=$availability acceptedPlanIds=$planIds")
             }
             updateCatalog(availability, plans, owned?.first?.responseCode == BillingClient.BillingResponseCode.OK)
         } catch (cancelled: CancellationException) {
@@ -299,6 +308,13 @@ internal class PlayPremiumBilling(
         val product = QueryProductDetailsParams.Product.newBuilder().setProductId(PREMIUM_PRODUCT_ID)
             .setProductType(BillingClient.ProductType.SUBS).build()
         client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()) { result, details ->
+            if (BuildConfig.FLAVOR == "licenseTest") {
+                val offers = details.productDetailsList.flatMap { it.subscriptionOfferDetails.orEmpty() }
+                val returnedPlanIds = offers.map { it.basePlanId }.distinct()
+                val unfetchedStatuses = details.unfetchedProductList.map { it.statusCode }
+                Log.i(CATALOG_LOG_TAG, "products response=${result.responseCode} " +
+                    "returnedPlanIds=$returnedPlanIds unfetchedStatuses=$unfetchedStatuses")
+            }
             continuation.resume(result to details.productDetailsList)
         }
     }
@@ -321,6 +337,7 @@ internal class PlayPremiumBilling(
     }
 
     private companion object {
+        const val CATALOG_LOG_TAG = "GestioraPlayCatalog"
         val unavailableCodes = setOf(BillingClient.BillingResponseCode.BILLING_UNAVAILABLE,
             BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED, BillingClient.BillingResponseCode.ITEM_UNAVAILABLE)
     }
