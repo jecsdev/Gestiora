@@ -87,8 +87,9 @@ android {
         applicationId = "com.jecsdev.gestiora"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "1.0.0"
+        versionCode = libs.versions.android.versionCode.get().toInt()
+        buildConfigField("boolean", "PREMIUM_INTEGRITY_DIAGNOSTICS", "false")
+        versionName = libs.versions.android.versionName.get()
     }
     packaging {
         resources {
@@ -104,6 +105,9 @@ android {
         create("licenseTest") {
             dimension = "distribution"
             versionNameSuffix = "-license-test"
+            if (gestioraSetting("licenseTest.diagnosticVersionCode") == libs.versions.android.versionCode.get()) {
+                buildConfigField("boolean", "PREMIUM_INTEGRITY_DIAGNOSTICS", "true")
+            }
             premiumBackend("licenseTest", "sandbox", "")
         }
         create("internal") {

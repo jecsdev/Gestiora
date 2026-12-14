@@ -147,7 +147,8 @@ internal class PremiumApi(
 
     private suspend fun signedOnce(path: String, bytes: ByteArray, key: InstallationKey, sensitive: Boolean): PremiumReply {
         val id = key.publicKey.thumbprint()
-        val challenge = post(REGISTER, requestBytes(ChallengeRequest(id))).decode<ChallengeDto>()
+        val challenge = post(REGISTER, requestBytes(ChallengeRequest(id)),
+            diagnosticStage = "challenge".takeIf { sensitive }).decode<ChallengeDto>()
         require(challenge.v == 1 && OPERATION_ID.matches(challenge.nonce) && challenge.expiresAt > 0)
         val proof = RequestProof(path, id, challenge.nonce, bytes)
         val headers = mapOf(
@@ -155,10 +156,14 @@ internal class PremiumApi(
             "X-Gestiora-Nonce" to challenge.nonce,
             "X-Gestiora-Signature" to b64(key.sign(proof.signedBytes)),
         )
-        return post(path, bytes, if (sensitive) headers + ("X-Gestiora-Integrity" to integrity(proof.integrityHash)) else headers)
+        return post(path, bytes, if (sensitive) headers + ("X-Gestiora-Integrity" to integrity(proof.integrityHash)) else headers,
+            diagnosticStage = "signed_post".takeIf { sensitive })
     }
 
-    private suspend fun post(path: String, bytes: ByteArray, headers: Map<String, String> = emptyMap()): PremiumReply {
+    private suspend fun post(
+        path: String, bytes: ByteArray, headers: Map<String, String> = emptyMap(), diagnosticStage: String? = null,
+    ): PremiumReply {
+        diagnosticStage?.let { premiumIntegrityDiagnostic("${it}_start") }
         require(bytes.size <= 16 * 1024)
         try {
             val started = System.nanoTime()
@@ -167,6 +172,7 @@ internal class PremiumApi(
                 setBody(ByteArrayContent(bytes, ContentType.Application.Json))
             }.execute { response ->
                 val status = response.status.value
+                diagnosticStage?.let { premiumIntegrityDiagnostic("${it}_http", status) }
                 val raw = response.bodyAsChannel().readRemaining(65_537).readByteArray()
                 require(raw.size <= 65_536)
                 if (status != 200) {
@@ -184,6 +190,7 @@ internal class PremiumApi(
         } catch (failure: PremiumFailure) {
             throw failure
         } catch (_: java.io.IOException) {
+            diagnosticStage?.let { premiumIntegrityDiagnostic("${it}_io_error") }
             throw PremiumFailure(PremiumIssue.Unavailable)
         } catch (_: Exception) {
             throw PremiumFailure(PremiumIssue.Configuration)
