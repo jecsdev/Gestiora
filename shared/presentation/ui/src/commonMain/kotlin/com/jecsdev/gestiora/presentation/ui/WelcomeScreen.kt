@@ -116,7 +116,7 @@ private fun WelcomeScreenPreview() {
         WelcomeScreen(
             onStart = {},
             restoreBackup = {
-                TextButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Import encrypted backup") }
+                TextButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text(LocalUiCopy.current.s(Res.string.backup_restore)) }
             },
         )
     }

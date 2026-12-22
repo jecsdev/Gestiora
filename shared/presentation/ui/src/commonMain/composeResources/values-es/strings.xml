@@ -740,4 +740,10 @@
     <string name="billing_weeks">%1$s semanas</string>
     <string name="billing_year">año</string>
     <string name="billing_years">%1$s años</string>
+    <string name="settings_app_version">Gestiora %1$s</string>
+    <string name="premium_price_currency">%1$s · %2$s</string>
+    <string name="calendar_month_dropdown">%1$s ▾</string>
+    <string name="character_count">%1$s/%2$s</string>
+    <string name="appointment_date">Fecha de la cita</string>
+    <string name="follow_up_date">Fecha de seguimiento</string>
 </resources>

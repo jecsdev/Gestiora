@@ -106,6 +106,38 @@ class PremiumRemoteTest {
         client.close()
     }
 
+    @Test fun disabledInitialMutationClearsOnlyDefinitiveRefusals() = runBlocking {
+        val vault = TestVault()
+        var ambiguous = false
+        val client = HttpClient(MockEngine { req ->
+            val raw = (req.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+            when (req.url.encodedPath) {
+                REGISTER -> respond(registration(raw, "A".repeat(32)), headers = headers)
+                DEVICES -> if (ambiguous) {
+                    ambiguous = false
+                    respond(unavailable, HttpStatusCode.ServiceUnavailable, headers)
+                } else respond("""{"v":1,"code":"billing_disabled"}""", HttpStatusCode.ServiceUnavailable, headers)
+                else -> error("Unexpected path")
+            }
+        })
+        val preflight = PremiumConfig(config.origin, config.issuer, PLAY_PACKAGE, "production", config.publicKeys,
+            1, remote = true, checkout = false)
+        fun remote(c: PremiumConfig) = RemotePremium(c, PremiumApi(client, c.origin) { it }, vault, { key }, { now }, {})
+        val device = remote(preflight)
+        assertEquals(id, device.recoveryInstallation())
+        assertFalse(preflight.managementReady)
+        assertEquals(PremiumIssue.Configuration, issue { device.mutate(DeviceRequest("rotate_code")) })
+        val active = remote(config)
+        assertEquals(PremiumIssue.Configuration, issue { active.mutate(DeviceRequest("rotate_code")) })
+        assertFalse(active.pendingStatus().pending)
+        ambiguous = true
+        assertEquals(PremiumIssue.Configuration, issue { active.mutate(DeviceRequest("rotate_code")) })
+        assertTrue(active.pendingStatus().pending)
+        assertEquals(PremiumIssue.Configuration, issue { active.retryMutation() })
+        assertTrue(active.pendingStatus().pending)
+        client.close()
+    }
+
     @Test fun lostReplyRetriesIdenticalRecoveryBytesAfterProcessRestart() = runBlocking {
         var nonces = 0
         val submitted = mutableListOf<Pair<String, String>>()

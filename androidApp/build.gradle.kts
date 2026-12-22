@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.io.StringReader
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -74,7 +75,9 @@ fun com.android.build.api.dsl.ApplicationProductFlavor.premiumBackend(
     stringField("PREMIUM_PUBLIC_KEYS", setting("publicKeys"))
     buildConfigField("long", "PREMIUM_PROJECT_NUMBER", "${setting("projectNumber").toLongOrNull() ?: 0}L")
     buildConfigField("boolean", "PREMIUM_REMOTE", (setting("remote").toBooleanStrictOrNull() == true).toString())
-    buildConfigField("boolean", "PREMIUM_CHECKOUT", (setting("checkout").toBooleanStrictOrNull() == true).toString())
+    val checkout = setting("checkout").toBooleanStrictOrNull() == true
+    buildConfigField("boolean", "PREMIUM_CHECKOUT", checkout.toString())
+    buildConfigField("boolean", "PREMIUM_MANAGEMENT", (setting("management", checkout.toString()).toBooleanStrictOrNull() == true).toString())
 }
 
 val enableLicenseTest = gestioraSetting("enableLicenseTestVariant") == "true"
@@ -87,8 +90,9 @@ android {
         applicationId = "com.jecsdev.gestiora"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "1.0.0"
+        versionCode = libs.versions.android.versionCode.get().toInt()
+        buildConfigField("boolean", "PREMIUM_INTEGRITY_DIAGNOSTICS", "false")
+        versionName = libs.versions.android.versionName.get()
     }
     packaging {
         resources {
@@ -104,6 +108,9 @@ android {
         create("licenseTest") {
             dimension = "distribution"
             versionNameSuffix = "-license-test"
+            if (gestioraSetting("licenseTest.diagnosticVersionCode") == libs.versions.android.versionCode.get()) {
+                buildConfigField("boolean", "PREMIUM_INTEGRITY_DIAGNOSTICS", "true")
+            }
             premiumBackend("licenseTest", "sandbox", "")
         }
         create("internal") {
@@ -136,6 +143,33 @@ android {
 }
 
 androidComponents {
+    onVariants { variant ->
+        val flavor = variant.productFlavors.single { it.first == "distribution" }.second
+        val variantName = variant.name
+        val taskSuffix = variantName.replaceFirstChar { it.uppercaseChar() }
+        // Use the base version because the flavor already identifies debug and license tests.
+        val version = libs.versions.android.versionName.get()
+        val code = libs.versions.android.versionCode.get()
+        val baseName = "Gestiora-$flavor-${variant.buildType}-v$version-$code"
+
+        // Keep AGP's original files and installation metadata intact.
+        fun exportArtifact(extension: String, source: Provider<*>, lifecycle: String) {
+            val export = tasks.register<Sync>("export$taskSuffix${extension.uppercase()}") {
+                from(source)
+                include("*.$extension")
+                duplicatesStrategy = DuplicatesStrategy.FAIL
+                rename(".*", "$baseName.$extension")
+                into(layout.buildDirectory.dir("outputs/named/$variantName/$extension"))
+            }
+            tasks.matching { it.name == "$lifecycle$taskSuffix" }.configureEach {
+                dependsOn(export)
+            }
+        }
+
+        exportArtifact("apk", variant.artifacts.get(SingleArtifact.APK), "assemble")
+        exportArtifact("aab", variant.artifacts.get(SingleArtifact.BUNDLE), "bundle")
+    }
+
     beforeVariants { variant ->
         val distribution = variant.productFlavors.single { it.first == "distribution" }.second
         variant.enable = when (distribution) {

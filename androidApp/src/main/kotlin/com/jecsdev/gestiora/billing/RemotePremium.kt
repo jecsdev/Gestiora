@@ -116,7 +116,7 @@ internal class RemotePremium(
     }
 
     suspend fun recoveryInstallation(): String = locked {
-        requireCommercial()
+        if (!available) throw PremiumFailure(PremiumIssue.Configuration)
         registration(commercial = true).publicKey.thumbprint()
     }
 
@@ -156,7 +156,7 @@ internal class RemotePremium(
         requireCommercial()
         val key = registration(commercial = true)
         val pending = pending(key.publicKey.thumbprint()) ?: throw PremiumFailure(PremiumIssue.Conflict)
-        submitMutation(pending.action, unb64(pending.body), key)
+        submitMutation(pending.action, unb64(pending.body), key, replay = true)
     }
 
     suspend fun pendingStatus(): RecoveryOutput = locked {
@@ -168,7 +168,7 @@ internal class RemotePremium(
 
     suspend fun dismissCode() = locked { vault.write(CODE, null) }
 
-    private suspend fun submitMutation(action: String, body: ByteArray, key: InstallationKey): RecoveryOutput {
+    private suspend fun submitMutation(action: String, body: ByteArray, key: InstallationKey, replay: Boolean = false): RecoveryOutput {
         try {
             val reply = api.signed(DEVICES, body, key, sensitive = true, retry = true)
             val value = if (action == "restore") {
@@ -204,7 +204,7 @@ internal class RemotePremium(
             vault.write(PENDING, null)
             return value
         } catch (failure: PremiumFailure) {
-            if (failure.issue in setOf(PremiumIssue.Conflict, PremiumIssue.InvalidCode,
+            if ((!replay && failure.billingDisabledBeforeExecution) || failure.issue in setOf(PremiumIssue.Conflict, PremiumIssue.InvalidCode,
                     PremiumIssue.Unauthorized, PremiumIssue.Rejected, PremiumIssue.Expired)
             ) vault.write(PENDING, null)
             throw failure
@@ -301,7 +301,7 @@ internal class RemotePremium(
     }
 
     private fun requireCommercial() {
-        if (!available) throw PremiumFailure(PremiumIssue.Configuration)
+        if (!config.managementReady) throw PremiumFailure(PremiumIssue.Configuration)
     }
 
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) {

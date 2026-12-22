@@ -188,5 +188,5 @@ private fun ConsultationForm(initial: Consultation, busy: Boolean, saveError: Bo
 
 @Composable
 private fun ConsultationTextField(label: String, value: String, limit: Int, busy: Boolean, onChange: (String) -> Unit) {
-    PastelTextField(value, onChange, label = { Text(label) }, enabled = !busy, singleLine = limit == 512, isError = value.length > limit, supportingText = { Text("${value.length}/$limit") }, modifier = Modifier.fillMaxWidth())
+    PastelTextField(value, onChange, label = { Text(label) }, enabled = !busy, singleLine = limit == 512, isError = value.length > limit, supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, value.length, limit)) }, modifier = Modifier.fillMaxWidth())
 }

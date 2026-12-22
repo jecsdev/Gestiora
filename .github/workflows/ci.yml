@@ -59,8 +59,8 @@ jobs:
         with:
           name: android-builds
           path: |
-            androidApp/build/outputs/apk/internal/debug/*.apk
-            androidApp/build/outputs/bundle/productionRelease/*.aab
+            androidApp/build/outputs/named/internalDebug/apk/*.apk
+            androidApp/build/outputs/named/productionRelease/aab/*.aab
           if-no-files-found: error
           retention-days: 3
       - name: Upload Android test reports

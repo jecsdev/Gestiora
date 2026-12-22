@@ -213,5 +213,5 @@ private fun ExamRecordForm(initial: ExamRecord, busy: Boolean, saveError: Boolea
 
 @Composable
 private fun ExamRecordTextField(label: String, value: String, limit: Int, busy: Boolean, requiredError: Boolean = false, onChange: (String) -> Unit) {
-    PastelTextField(value, onChange, label = { Text(label) }, enabled = !busy, singleLine = limit == 512, isError = requiredError || value.length > limit, supportingText = { Text("${value.length}/$limit") }, modifier = Modifier.fillMaxWidth())
+    PastelTextField(value, onChange, label = { Text(label) }, enabled = !busy, singleLine = limit == 512, isError = requiredError || value.length > limit, supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, value.length, limit)) }, modifier = Modifier.fillMaxWidth())
 }

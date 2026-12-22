@@ -19,6 +19,7 @@ data class PremiumActionValue(
 
 class PremiumAccountControls(
     val commercialAvailable: Boolean,
+    val managementAvailable: Boolean,
     val activateReview: suspend (String) -> PremiumActionValue,
     val installation: suspend () -> PremiumActionValue,
     val devices: suspend () -> PremiumActionValue,

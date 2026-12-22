@@ -2,6 +2,8 @@ package com.jecsdev.gestiora.billing
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
+import com.jecsdev.gestiora.BuildConfig
 import com.google.android.gms.tasks.Task
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityException
@@ -33,6 +35,7 @@ internal class StandardPlayIntegrity(context: Context, private val project: Long
                 }
             } ?: throw PremiumFailure(PremiumIssue.Unavailable, retryable = false)
         } catch (failure: StandardIntegrityException) {
+            premiumIntegrityDiagnostic("play_integrity_error", failure.errorCode)
             val issue = when (failure.errorCode) {
                 StandardIntegrityErrorCode.NETWORK_ERROR, StandardIntegrityErrorCode.GOOGLE_SERVER_UNAVAILABLE,
                 StandardIntegrityErrorCode.CLIENT_TRANSIENT_ERROR, StandardIntegrityErrorCode.TOO_MANY_REQUESTS,
@@ -49,11 +52,24 @@ internal class StandardPlayIntegrity(context: Context, private val project: Long
             val now = SystemClock.elapsedRealtime()
             if (now < prepareAfter) throw PremiumFailure(PremiumIssue.Unavailable, retryable = false)
             prepareAfter = now + 12_000
+            premiumIntegrityDiagnostic("play_prepare_start")
             manager.prepareIntegrityToken(
                 PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(project).build(),
-            ).await().also { provider = it }
+            ).await().also {
+                provider = it
+                premiumIntegrityDiagnostic("play_prepare_ok")
+            }
         }
-        return ready.request(StandardIntegrityTokenRequest.builder().setRequestHash(hash).build()).await().token()
+        premiumIntegrityDiagnostic("play_token_start")
+        return ready.request(StandardIntegrityTokenRequest.builder().setRequestHash(hash).build()).await().token().also {
+            premiumIntegrityDiagnostic("play_token_ok")
+        }
+    }
+}
+
+internal fun premiumIntegrityDiagnostic(stage: String, code: Int? = null) {
+    if (BuildConfig.PREMIUM_INTEGRITY_DIAGNOSTICS) {
+        Log.i("GestioraIntegrity", if (code == null) stage else "$stage code=$code")
     }
 }
 

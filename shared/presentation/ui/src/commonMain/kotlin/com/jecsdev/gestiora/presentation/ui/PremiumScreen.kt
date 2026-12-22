@@ -286,7 +286,7 @@ internal fun PremiumPlansScreen(onBack: () -> Unit, onRecover: (() -> Unit)? = n
                                                 val period = billingPeriodLabel(ui, phase.period)
                                                 Text(ui.s(Res.string.billing_intro_phase, phase.formattedPrice, period, phase.cycles))
                                             }
-                                            Text("${plan.formattedPrice} · ${plan.currency}", style = MaterialTheme.typography.titleMedium)
+                                            Text(LocalUiCopy.current.s(Res.string.premium_price_currency, plan.formattedPrice, plan.currency), style = MaterialTheme.typography.titleMedium)
                                             plan.months?.let { Text(premiumMonths(ui, it)) }
                                             Text(ui.s(if (autoRenews) Res.string.billing_auto_renew else Res.string.billing_no_renew))
                                             if (!autoRenews && plan.offerId == null) prepaidSavings(monthly, plan)?.let { micros ->

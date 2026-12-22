@@ -123,7 +123,7 @@ internal fun MonthCalendar(
             } else {
                 TextButton(onClick = onChooseYear, modifier = Modifier.weight(1f), enabled = enabled,
                     contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Text("$monthTitle ▾", style = MaterialTheme.typography.titleMedium,
+                    Text(LocalUiCopy.current.s(Res.string.calendar_month_dropdown, monthTitle), style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center)
                 }
             }

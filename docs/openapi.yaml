@@ -63,7 +63,11 @@ paths:
     post:
       operationId: managePremiumDevices
       summary: Prepare checkout or manage authorization and recovery
-      description: Integrity is required for every action except list. Restore requires an independent recovery credential and a current Google Play purchase.
+      description: |
+        Integrity is required for every action except list. Restore requires an independent recovery credential and a current Google Play purchase.
+        A first 503 billing_disabled refuses all device actions before execution. A 503 sales_paused refuses prepare only.
+        A 409 recovery_conflict prevents revoking the last active device or moving a protected holder.
+        Restore may replace a never-purchased provisional checkout on the target without inheriting its binding.
       security:
         - { installation: [], nonce: [], signature: [], integrity: [] }
         - { installation: [], nonce: [], signature: [] }
