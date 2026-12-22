@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.impl.VariantOutputImpl
 import java.io.StringReader
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -142,6 +143,20 @@ android {
     }
 }
 
+abstract class NameBundle : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sourceBundle: RegularFileProperty
+
+    @get:OutputFile
+    abstract val namedBundle: RegularFileProperty
+
+    @TaskAction
+    fun copyBundle() {
+        sourceBundle.get().asFile.copyTo(namedBundle.get().asFile, overwrite = true)
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val flavor = variant.productFlavors.single { it.first == "distribution" }.second
@@ -152,13 +167,24 @@ androidComponents {
         val code = libs.versions.android.versionCode.get()
         val baseName = "Gestiora-$flavor-${variant.buildType}-v$version-$code"
 
-        // Keep AGP's original files and installation metadata intact.
+        // AGP 9.1 exposes the APK filename only on its output implementation.
+        (variant.outputs.single() as VariantOutputImpl).outputFileName.set("$baseName.apk")
+
+        // Let AGP resolve the final destination, including Android Studio's signing wizard.
+        val nameBundle = tasks.register<NameBundle>("name${taskSuffix}Bundle") {
+            // With an IDE destination, the APK task owns the directory shared by both formats.
+            mustRunAfter("package$taskSuffix")
+        }
+        variant.artifacts.use(nameBundle)
+            .wiredWithFiles(NameBundle::sourceBundle, NameBundle::namedBundle)
+            .withName("$baseName.aab")
+            .toTransform(SingleArtifact.BUNDLE)
+
+        // Keep the existing export paths for CI.
         fun exportArtifact(extension: String, source: Provider<*>, lifecycle: String) {
             val export = tasks.register<Sync>("export$taskSuffix${extension.uppercase()}") {
                 from(source)
-                include("*.$extension")
-                duplicatesStrategy = DuplicatesStrategy.FAIL
-                rename(".*", "$baseName.$extension")
+                include("$baseName.$extension")
                 into(layout.buildDirectory.dir("outputs/named/$variantName/$extension"))
             }
             tasks.matching { it.name == "$lifecycle$taskSuffix" }.configureEach {
