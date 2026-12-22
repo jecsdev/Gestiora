@@ -161,8 +161,8 @@ private fun PrenatalNoteForm(initial: PrenatalNote, busy: Boolean, saveError: Bo
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         EditorialHeader(if (initial.id.isEmpty()) ui.s(Res.string.new_note) else ui.s(Res.string.edit_note))
-        PastelTextField(title, { title = it }, label = { Text(ui.s(Res.string.title)) }, singleLine = true, enabled = !busy, isError = title.length > 512, supportingText = { Text("${title.length}/512") }, modifier = Modifier.fillMaxWidth())
-        PastelTextField(body, { body = it }, label = { Text(ui.s(Res.string.content_optional)) }, enabled = !busy, isError = body.length > 4096, supportingText = { Text("${body.length}/4096") }, modifier = Modifier.fillMaxWidth())
+        PastelTextField(title, { title = it }, label = { Text(ui.s(Res.string.title)) }, singleLine = true, enabled = !busy, isError = title.length > 512, supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, title.length, 512)) }, modifier = Modifier.fillMaxWidth())
+        PastelTextField(body, { body = it }, label = { Text(ui.s(Res.string.content_optional)) }, enabled = !busy, isError = body.length > 4096, supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, body.length, 4096)) }, modifier = Modifier.fillMaxWidth())
         Text(ui.s(Res.string.category), style = MaterialTheme.typography.labelLarge)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NoteCategory.entries.forEach { option -> FilterChip(category == option, { category = option }, enabled = !busy, label = { Text(option.label(ui)) }) }

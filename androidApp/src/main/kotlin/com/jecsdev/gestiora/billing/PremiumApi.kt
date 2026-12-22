@@ -40,6 +40,7 @@ internal enum class PremiumIssue {
 
 internal class PremiumFailure(
     val issue: PremiumIssue, val retryable: Boolean = issue == PremiumIssue.Unavailable,
+    val billingDisabledBeforeExecution: Boolean = false,
 ) : RuntimeException()
 
 internal class PremiumConfig(
@@ -51,11 +52,13 @@ internal class PremiumConfig(
     val project: Long,
     val remote: Boolean,
     val checkout: Boolean,
+    management: Boolean = checkout,
 ) {
     val available: Boolean = remote && validHttps(origin, originOnly = true) && validHttps(issuer) &&
         audience == PLAY_PACKAGE && environment in setOf("production", "sandbox") && publicKeys.isNotEmpty()
     val commercial: Boolean = available && project > 0
     val checkoutReady: Boolean = commercial && checkout
+    val managementReady: Boolean = commercial && management
 
     companion object {
         fun fromBuild(): PremiumConfig {
@@ -65,7 +68,8 @@ internal class PremiumConfig(
             }.getOrDefault(emptyMap())
             return PremiumConfig(BuildConfig.PREMIUM_ORIGIN, BuildConfig.PREMIUM_ISSUER,
                 BuildConfig.PREMIUM_AUDIENCE, BuildConfig.PREMIUM_ENVIRONMENT, keys,
-                BuildConfig.PREMIUM_PROJECT_NUMBER, BuildConfig.PREMIUM_REMOTE, BuildConfig.PREMIUM_CHECKOUT)
+                BuildConfig.PREMIUM_PROJECT_NUMBER, BuildConfig.PREMIUM_REMOTE, BuildConfig.PREMIUM_CHECKOUT,
+                BuildConfig.PREMIUM_MANAGEMENT)
         }
 
         private fun validHttps(value: String, originOnly: Boolean = false): Boolean = runCatching {
@@ -142,7 +146,13 @@ internal class PremiumApi(
             if (!retry || !failure.retryable) throw failure
         }
         delay(350)
-        return signedOnce(path, bytes, key, sensitive)
+        try {
+            return signedOnce(path, bytes, key, sensitive)
+        } catch (failure: PremiumFailure) {
+            // A later refusal cannot prove that the first request was never applied.
+            if (failure.billingDisabledBeforeExecution) throw PremiumFailure(failure.issue)
+            throw failure
+        }
     }
 
     private suspend fun signedOnce(path: String, bytes: ByteArray, key: InstallationKey, sensitive: Boolean): PremiumReply {
@@ -179,7 +189,8 @@ internal class PremiumApi(
                     val code = runCatching { premiumJson.decodeFromString<ErrorDto>(raw.decodeToString()) }
                         .getOrNull()?.takeIf { it.v == 1 }?.let { it.error ?: it.code }
                     val issue = issueFor(status, code)
-                    throw PremiumFailure(issue, retryable = status in 500..599 && issue == PremiumIssue.Unavailable)
+                    throw PremiumFailure(issue, retryable = status in 500..599 && issue == PremiumIssue.Unavailable,
+                        billingDisabledBeforeExecution = path == DEVICES && status == 503 && code == "billing_disabled")
                 }
                 val date = response.headers[HttpHeaders.Date]?.let(::httpDate)
                 val elapsed = (System.nanoTime() - started) / 1_000_000
@@ -206,7 +217,7 @@ internal class PremiumApi(
 }
 
 internal fun issueFor(status: Int, code: String?): PremiumIssue = when {
-    code in setOf("billing_disabled", "configuration_unavailable", "commercial_disabled") -> PremiumIssue.Configuration
+    code in setOf("billing_disabled", "sales_paused", "configuration_unavailable", "commercial_disabled") -> PremiumIssue.Configuration
     status in 500..599 || status == 429 -> PremiumIssue.Unavailable
     status == 409 -> PremiumIssue.Conflict
     code == "recovery_denied" -> PremiumIssue.InvalidCode

@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
                 },
             ), prenatalHistoryPreview = premiumFeaturePreview,
                 premiumActive = entitlement != null && premium.hasAccess(),
+                appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 premiumAccount = account,
                 billingControls = PremiumBillingControls(
                     state = billingState,

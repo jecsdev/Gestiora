@@ -254,8 +254,8 @@ private fun DateSelectionPreview(dark: Boolean, value: String) {
 private fun DateFieldPreview() {
     PreviewContent {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            DateField("Appointment date", "", initialMonth = "2026-08") {}
-            DateField("Follow-up date", "2026-08-26", clearable = true) {}
+            DateField(LocalUiCopy.current.s(Res.string.appointment_date), "", initialMonth = "2026-08") {}
+            DateField(LocalUiCopy.current.s(Res.string.follow_up_date), "2026-08-26", clearable = true) {}
         }
     }
 }

@@ -191,7 +191,7 @@ private fun VitalRecordForm(initial: VitalRecord, busy: Boolean, saveError: Bool
             }
         }
         if (type == VitalType.CUSTOM) {
-            PastelTextField(label, { label = it }, label = { Text(ui.s(Res.string.measurement_name)) }, singleLine = true, enabled = !busy, isError = label.length > 512 || (invalid && label.isBlank()), supportingText = { Text("${label.length}/512") }, modifier = Modifier.fillMaxWidth())
+            PastelTextField(label, { label = it }, label = { Text(ui.s(Res.string.measurement_name)) }, singleLine = true, enabled = !busy, isError = label.length > 512 || (invalid && label.isBlank()), supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, label.length, 512)) }, modifier = Modifier.fillMaxWidth())
         }
         if (type.isNumeric) {
             val isWeight = type == VitalType.WEIGHT
@@ -216,9 +216,9 @@ private fun VitalRecordForm(initial: VitalRecord, busy: Boolean, saveError: Bool
                     isError = invalid && (parsed2 == null || parsed2 !in 20.0..200.0), supportingText = { Text(ui.s(Res.string.number_between_20_and_200)) }, modifier = Modifier.fillMaxWidth())
             }
         } else {
-            PastelTextField(text, { text = it }, label = { Text(ui.s(Res.string.description)) }, enabled = !busy, isError = text.length > 4096 || (invalid && text.isBlank()), supportingText = { Text("${text.length}/4096") }, modifier = Modifier.fillMaxWidth())
+            PastelTextField(text, { text = it }, label = { Text(ui.s(Res.string.description)) }, enabled = !busy, isError = text.length > 4096 || (invalid && text.isBlank()), supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, text.length, 4096)) }, modifier = Modifier.fillMaxWidth())
         }
-        PastelTextField(notes, { notes = it }, label = { Text(ui.s(Res.string.notes_optional)) }, enabled = !busy, isError = notes.length > 4096, supportingText = { Text("${notes.length}/4096") }, modifier = Modifier.fillMaxWidth())
+        PastelTextField(notes, { notes = it }, label = { Text(ui.s(Res.string.notes_optional)) }, enabled = !busy, isError = notes.length > 4096, supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, notes.length, 4096)) }, modifier = Modifier.fillMaxWidth())
         if (invalid) Text(ui.s(Res.string.check_the_date_and_required_fields_respect_the), color = MaterialTheme.colorScheme.error)
         if (saveError) Text(ui.s(Res.string.we_couldn_t_save_the_record_your_changes), color = MaterialTheme.colorScheme.error)
         GradientButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {

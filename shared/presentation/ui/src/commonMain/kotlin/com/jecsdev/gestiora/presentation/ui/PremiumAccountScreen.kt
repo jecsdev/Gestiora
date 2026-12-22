@@ -152,6 +152,27 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
         Text(ui.s(Res.string.premium_recovery_privacy), style = MaterialTheme.typography.bodyMedium)
         PremiumPrivacyLink()
         PremiumActionFeedback(busy, result, success)
+        EditorialSection(ui.s(Res.string.premium_recover_device)) {
+            TextButton(enabled = !busy, onClick = {
+                installationResult = null
+                showInstallation = true
+                busy = true
+                scope.launch {
+                    try {
+                        installationResult = controls.installation()
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) {
+                Text(ui.s(Res.string.premium_show_device_id))
+            }
+        }
+        if (!controls.managementAvailable) {
+            Text(ui.s(Res.string.premium_remote_configuration))
+            PremiumRecoverySupport(controls.copy)
+            return@PremiumAccountPage
+        }
         if (pending) {
             Text(ui.s(Res.string.premium_recovery_pending))
             TextButton(enabled = !busy, onClick = { act(ui.s(Res.string.premium_recovery_done), controls.retry) }) {
@@ -168,24 +189,8 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
                 }
             }
         }
-        EditorialSection(ui.s(Res.string.premium_recover_device)) {
-            RecoveryForm(!busy && !pending) { pairing, credential, replace ->
-                act(ui.s(Res.string.premium_restore_done)) { controls.restore(pairing, credential, replace) }
-            }
-            TextButton(enabled = !busy, onClick = {
-                installationResult = null
-                showInstallation = true
-                busy = true
-                scope.launch {
-                    try {
-                        installationResult = controls.installation()
-                    } finally {
-                        busy = false
-                    }
-                }
-            }) {
-                Text(ui.s(Res.string.premium_show_device_id))
-            }
+        RecoveryForm(!busy && !pending) { pairing, credential, replace ->
+            act(ui.s(Res.string.premium_restore_done)) { controls.restore(pairing, credential, replace) }
         }
         PremiumRecoverySupport(controls.copy)
         EditorialSection(ui.s(Res.string.premium_authorize_device)) {
@@ -227,7 +232,7 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
                 Text(device.installationId, style = MaterialTheme.typography.bodyMedium)
                 Row {
                     TextButton(onClick = { controls.copy(device.installationId) }) { Text(ui.s(Res.string.premium_copy)) }
-                    TextButton(enabled = !busy && !pending, onClick = {
+                    TextButton(enabled = !busy && !pending && devices.orEmpty().size > 1, onClick = {
                         confirmation = PremiumConfirmation(ui.s(Res.string.premium_revoke_device), device.installationId) {
                             act(ui.s(Res.string.premium_recovery_done)) {
                                 val revoked = controls.revokeDevice(device.installationId)

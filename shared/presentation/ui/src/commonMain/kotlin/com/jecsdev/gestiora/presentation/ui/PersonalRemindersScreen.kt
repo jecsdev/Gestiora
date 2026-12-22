@@ -163,7 +163,7 @@ private fun PersonalReminderForm(initial: PersonalReminder, busy: Boolean, saveE
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         EditorialHeader(if (initial.id.isEmpty()) ui.s(Res.string.new_reminder) else ui.s(Res.string.edit_reminder))
         PastelTextField(title, { title = it }, label = { Text(ui.s(Res.string.title)) }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
-            isError = title.length > 512 || (invalid && title.isBlank()), supportingText = { Text("${title.length}/512") })
+            isError = title.length > 512 || (invalid && title.isBlank()), supportingText = { Text(LocalUiCopy.current.s(Res.string.character_count, title.length, 512)) })
         DateField(ui.s(Res.string.date), date, enabled = !busy, initialMonth = calendarMonth) { date = it }
         TimeField(time, enabled = !busy, use12HourClock = true) { time = it }
         TextButton(enabled = !busy && time.isNotEmpty(), onClick = { time = "" }) { Text(ui.s(Res.string.all_day_remove_time)) }

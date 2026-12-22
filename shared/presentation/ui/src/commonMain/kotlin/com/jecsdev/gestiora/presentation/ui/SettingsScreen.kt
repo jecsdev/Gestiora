@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -29,6 +30,8 @@ import gestiora.shared.presentation.ui.generated.resources.*
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+internal val LocalAppVersion = staticCompositionLocalOf<String?> { null }
 
 @Composable
 internal fun SettingsScreen(
@@ -80,6 +83,10 @@ internal fun SettingsScreen(
                 onReviewerAccess?.let { TextButton(onClick = it) { Text(ui.s(Res.string.reviewer_access)) } }
             }
         }
+        LocalAppVersion.current?.let { version ->
+            Text(ui.s(Res.string.settings_app_version, version), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -92,7 +99,7 @@ private fun SettingsScreenPreview() {
                 ThemePreferences(ThemeMode.DARK, busy = false, readFailed = false, saveFailed = false, onRetry = {}, onSelect = {})
             },
             exportBackup = {
-                OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Export encrypted backup") }
+                OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text(LocalUiCopy.current.s(Res.string.backup_export)) }
             },
             onBack = {},
             onPremium = {},
