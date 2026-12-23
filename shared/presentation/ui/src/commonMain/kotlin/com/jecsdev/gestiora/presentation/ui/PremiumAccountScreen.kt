@@ -229,10 +229,11 @@ internal fun PremiumRecoveryScreen(onBack: () -> Unit) {
                 Text(ui.s(Res.string.premium_list_devices))
             }
             devices?.forEach { device ->
+                Text(ui.s(if (device.manager) Res.string.premium_manager else Res.string.premium_access_only))
                 Text(device.installationId, style = MaterialTheme.typography.bodyMedium)
                 Row {
                     TextButton(onClick = { controls.copy(device.installationId) }) { Text(ui.s(Res.string.premium_copy)) }
-                    TextButton(enabled = !busy && !pending && devices.orEmpty().size > 1, onClick = {
+                    TextButton(enabled = !busy && !pending && devices.orEmpty().any { it.manager && it.installationId != device.installationId }, onClick = {
                         confirmation = PremiumConfirmation(ui.s(Res.string.premium_revoke_device), device.installationId) {
                             act(ui.s(Res.string.premium_recovery_done)) {
                                 val revoked = controls.revokeDevice(device.installationId)

@@ -86,7 +86,7 @@ internal class RemotePremium(
         if (!available || proof.productId != PREMIUM_PRODUCT_ID) return@locked PurchaseVerificationResult.Unavailable
         try {
             val key = registration(commercial = true)
-            val reply = api.signed(VERIFY, requestBytes(VerifyRequest(proof.token)), key, sensitive = true)
+            val reply = api.signed(VERIFY, requestBytes(VerifyRequest(proof.token, autoRestore = true)), key, sensitive = true)
             val decision = reply.decode<DecisionDto>()
             require(decision.v == 1)
             when (decision.result) {

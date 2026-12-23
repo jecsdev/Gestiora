@@ -174,6 +174,31 @@ class PremiumRemoteTest {
         client.close()
     }
 
+    @Test fun freshInstallationRestoresOwnedPurchaseWithoutManagementOrCheckout() = runBlocking {
+        val client = HttpClient(MockEngine { req ->
+            val raw = (req.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+            when (req.url.encodedPath) {
+                REGISTER -> respond(registration(raw, "C".repeat(32)), headers = headers)
+                VERIFY -> {
+                    assertEquals("true", field(raw, "autoRestore"))
+                    assertEquals("owned", field(raw, "purchaseToken"))
+                    assertEquals("integrity", req.headers["X-Gestiora-Integrity"])
+                    respond(decision(grant()), headers = headers)
+                }
+                else -> error("Unexpected request")
+            }
+        })
+        val remote = RemotePremium(config, PremiumApi(client, config.origin) { "integrity" }, TestVault(), { key }, { now }, {})
+        remote.initialize()
+        assertFalse(remote.hasAccess())
+        val owned = SubscriptionPurchase("owned", SubscriptionPurchase.Phase.Purchased)
+        for (empty in listOf(PurchaseState.Idle, PurchaseState.NothingToRestore)) {
+            assertEquals(PurchaseState.Active, resolvePremiumPurchases(listOf(owned), empty, remote::verify))
+            assertTrue(remote.hasAccess())
+        }
+        client.close()
+    }
+
     @Test fun pairingAndRestorationRequireAuthorizationAndRevocationClearsGrant() = runBlocking {
         var denied = true
         val client = HttpClient(MockEngine { req ->

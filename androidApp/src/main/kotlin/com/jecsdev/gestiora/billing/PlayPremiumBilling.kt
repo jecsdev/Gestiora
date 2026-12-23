@@ -98,7 +98,21 @@ internal class PlayPremiumBilling(
         refreshJob = scope.launch { lock.withLock { synchronize(restore) } }
     }
 
-    fun reconnected() = refreshEntitlement(reconnected = true)
+    fun reconnected() {
+        scope.launch {
+            refreshJob?.join()
+            if (remote.hasAccess()) {
+                refreshEntitlement(reconnected = true)
+            } else if (remote.available && !buying && state.value.purchase in setOf(
+                    PurchaseState.VerificationUnavailable, PurchaseState.Error, PurchaseState.IntegrityError,
+                )
+            ) {
+                // A fresh installation has no cached grant for /refresh. Query Play again.
+                lastVerifyAt = -1L
+                refresh(restore = false)
+            }
+        }
+    }
 
     fun refreshEntitlement(reconnected: Boolean = false) {
         scope.launch {
@@ -186,7 +200,7 @@ internal class PlayPremiumBilling(
             }
             if (setup != BillingClient.BillingResponseCode.OK) {
                 updateCatalog(if (setup in unavailableCodes) BillingAvailability.Unavailable else BillingAvailability.Error)
-                if (restore) update(PurchaseState.Error)
+                if (restore || !remote.hasAccess()) update(PurchaseState.Error)
                 return
             }
             val owned = withTimeoutOrNull(8_000) { ownedPurchases() }

@@ -7,9 +7,9 @@
     <string name="reviewer_code">Code de révision</string>
     <string name="reviewer_activate">Activer</string>
     <string name="reviewer_activated">Accès évaluateur actif</string>
-    <string name="premium_recovery">Récupérer Premium et gérer les appareils</string>
+    <string name="premium_recovery">Gérer les appareils Premium</string>
     <string name="premium_remote_configuration">L’accès à Premium est actuellement indisponible.</string>
-    <string name="premium_recovery_description">Conservez votre code de récupération en lieu sûr. Si vous perdez ce code et tous vos appareils autorisés, la récupération automatique peut devenir impossible.</string>
+    <string name="premium_recovery_description">Premium est rétabli automatiquement lorsque Google Play confirme votre abonnement. Pour gérer les appareils, utilisez un code de récupération ou associez cet appareil à un appareil administrateur.</string>
     <string name="premium_recovery_pending">Une opération est en attente de confirmation. Réessayez avant de commencer une autre opération.</string>
     <string name="premium_recovery_done">Opération terminée.</string>
     <string name="premium_restore_done">Premium a été restauré sur cet appareil.</string>
@@ -26,7 +26,7 @@
     <string name="premium_pair_challenge">Saisissez ce code d’association sur le nouvel appareil.</string>
     <string name="premium_pair_expires">Expire dans %1$s s</string>
     <string name="premium_replace_device">Identifiant de l’appareil à remplacer (facultatif)</string>
-    <string name="premium_replace_description">Si vous avez atteint la limite, saisissez l’identifiant d’un appareil autorisé pour lui retirer l’accès lors de la restauration.</string>
+    <string name="premium_replace_description">Laissez ce champ vide pour conserver l’accès sur vos autres appareils.</string>
     <string name="premium_rotate_code">Générer un nouveau code de récupération</string>
     <string name="premium_revoke_code">Révoquer le code de récupération</string>
     <string name="premium_revoke_code_description">Le code enregistré cessera de fonctionner.</string>
@@ -38,7 +38,7 @@
     <string name="premium_recovery_conflict">L’état de l’appareil ou de la récupération a changé. Vérifiez vos appareils et réessayez.</string>
     <string name="premium_recovery_expired">Le code d’association a expiré ou Google Play n’a trouvé aucun achat actif.</string>
     <string name="billing_verifying">Vérification de votre achat…</string>
-    <string name="billing_restore_required">Utilisez la récupération Premium pour autoriser cet appareil.</string>
+    <string name="billing_restore_required">Utilisez un code de récupération ou d’association pour autoriser cet appareil.</string>
     <string name="billing_expired">L’accès à Premium a expiré ou nécessite une nouvelle vérification.</string>
     <string name="billing_integrity_error">Impossible de vérifier cette installation auprès de Google Play. Vérifiez votre connexion et votre installation depuis Google Play, puis réessayez.</string>
     <string name="reviewer_invalid_code">Ce code de révision est invalide ou expiré.</string>
@@ -56,4 +56,6 @@
     <string name="premium_current_device_id">Identifiant de cet appareil</string>
     <string name="premium_device_id_unavailable">Impossible de charger cet identifiant. Réessayez.</string>
     <string name="premium_device_id_close">Fermer</string>
+    <string name="premium_manager">Administrateur</string>
+    <string name="premium_access_only">Accès Premium uniquement</string>
 </resources>

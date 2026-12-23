@@ -7,9 +7,9 @@
     <string name="reviewer_code">Review code</string>
     <string name="reviewer_activate">Activate</string>
     <string name="reviewer_activated">Reviewer access active</string>
-    <string name="premium_recovery">Recover Premium and manage devices</string>
+    <string name="premium_recovery">Manage Premium devices</string>
     <string name="premium_remote_configuration">Premium access is currently unavailable.</string>
-    <string name="premium_recovery_description">Keep your recovery code somewhere safe. If you lose it and no longer have an authorized device, you may be unable to recover Premium automatically.</string>
+    <string name="premium_recovery_description">Premium is restored automatically when Google Play confirms your subscription. To manage devices, use a recovery code or pair with an administrator.</string>
     <string name="premium_recovery_pending">An operation is awaiting confirmation. Retry it before starting another.</string>
     <string name="premium_recovery_done">Request completed.</string>
     <string name="premium_restore_done">Premium restored on this device.</string>
@@ -26,7 +26,7 @@
     <string name="premium_pair_challenge">Enter this pairing code on the new device.</string>
     <string name="premium_pair_expires">Expires in %1$s s</string>
     <string name="premium_replace_device">Device ID to replace (optional)</string>
-    <string name="premium_replace_description">If you reached your device limit, enter an authorized device ID to remove its access during restoration.</string>
+    <string name="premium_replace_description">Leave this blank to keep your other devices connected.</string>
     <string name="premium_rotate_code">Generate a new recovery code</string>
     <string name="premium_revoke_code">Revoke recovery code</string>
     <string name="premium_revoke_code_description">The saved code will stop working.</string>
@@ -38,7 +38,7 @@
     <string name="premium_recovery_conflict">The device or recovery state changed. Check your devices and try again.</string>
     <string name="premium_recovery_expired">The pairing code expired or Google Play did not find an active purchase.</string>
     <string name="billing_verifying">Verifying your purchase…</string>
-    <string name="billing_restore_required">Use Premium recovery to authorize this device.</string>
+    <string name="billing_restore_required">Use a recovery code or pairing to authorize this device.</string>
     <string name="billing_expired">Premium access has expired or needs to be verified again.</string>
     <string name="billing_integrity_error">We could not verify this installation with Google Play. Check your connection and your Google Play installation, then try again.</string>
     <string name="reviewer_invalid_code">This review code is invalid or expired.</string>
@@ -56,4 +56,6 @@
     <string name="premium_current_device_id">This device ID</string>
     <string name="premium_device_id_unavailable">Could not load this device ID. Try again.</string>
     <string name="premium_device_id_close">Close</string>
+    <string name="premium_manager">Administrator</string>
+    <string name="premium_access_only">Premium access only</string>
 </resources>
