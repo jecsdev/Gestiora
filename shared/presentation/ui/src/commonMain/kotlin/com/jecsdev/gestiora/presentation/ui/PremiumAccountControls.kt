@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class PremiumActionIssue { Unavailable, Configuration, Integrity, Unauthorized, InvalidCode, Conflict, Expired, Rejected }
 
-data class PremiumDevice(val installationId: String, val authorizedAt: Long)
+data class PremiumDevice(val installationId: String, val authorizedAt: Long, val manager: Boolean = true)
 
 data class PremiumActionValue(
     val issue: PremiumActionIssue? = null,

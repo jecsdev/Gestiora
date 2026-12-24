@@ -17,7 +17,7 @@ internal fun premiumAccountControls(context: Context, billing: PlayPremiumBillin
         managementAvailable = remote.config.managementReady,
         activateReview = { code -> action { remote.activateReview(code); PremiumActionValue() } },
         installation = { action { PremiumActionValue(installation = remote.recoveryInstallation()) } },
-        devices = { action { PremiumActionValue(devices = remote.devices().map { PremiumDevice(it.installationId, it.authorizedAt) }) } },
+        devices = { action { PremiumActionValue(devices = remote.devices().map { PremiumDevice(it.installationId, it.authorizedAt, it.manager) }) } },
         restore = { pairing, evidence, replace ->
             action { billing.restoreWithAuthorization(if (pairing) "pairing" else "code", evidence, replace).toUi() }
         },

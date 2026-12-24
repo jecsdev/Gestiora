@@ -96,7 +96,7 @@ internal fun premiumHttp(timeoutMillis: Long = 10_000): HttpClient = HttpClient(
 @Serializable internal data class ChallengeDto(val nonce: String, val expiresAt: Long, val v: Int)
 @Serializable internal data class RegisterRequest(val action: String, val publicKey: PublicJwk, val v: Int = 1)
 @Serializable internal data class InstallationDto(val installationId: String, val v: Int)
-@Serializable internal data class VerifyRequest(val purchaseToken: String, val productId: String = PREMIUM_PRODUCT_ID, val v: Int = 1)
+@Serializable internal data class VerifyRequest(val purchaseToken: String, val autoRestore: Boolean, val productId: String = PREMIUM_PRODUCT_ID, val v: Int = 1)
 @Serializable internal data class ReviewRequest(val code: String, val v: Int = 1)
 @Serializable internal data class DeviceRequest(
     val action: String, val operationId: String? = null, val targetInstallation: String? = null,
@@ -104,7 +104,7 @@ internal fun premiumHttp(timeoutMillis: Long = 10_000): HttpClient = HttpClient(
     val authorization: RecoveryAuthorization? = null, val v: Int = 1,
 )
 @Serializable internal data class RecoveryAuthorization(val type: String, val challenge: String? = null, val code: String? = null)
-@Serializable internal data class DeviceDto(val installationId: String, val authorizedAt: Long)
+@Serializable internal data class DeviceDto(val installationId: String, val authorizedAt: Long, val manager: Boolean = true)
 @Serializable internal data class DevicesDto(
     val v: Int, val playAccountBinding: String? = null, val devices: List<DeviceDto>? = null,
     val challenge: String? = null, val expiresAt: Long? = null, val recoveryCode: String? = null, val status: String? = null,
